@@ -9,8 +9,10 @@
   in `registry` and an options map. To add a component, write a function from
   options to Hiccup and register it here."
   (:require [blog.diagrams :as diagrams]
-            [blog.iso :as iso]))
+            [blog.iso :as iso]
+            [blog.scene :as scene]))
 
 (def registry
   {:diagram/spark-connect-flow diagrams/spark-connect-flow
-   :iso/diagram                 iso/diagram})
+   :iso/diagram                 iso/diagram
+   :scene/shot                  scene/shot})

@@ -54,24 +54,39 @@
         (string? c)  c
         :else        (:slate palette)))
 
-(defn- scene-json
-  "The scene as the browser module reads it. `</` is escaped so the JSON
-  can't close its <script> element."
+(defn world-data
+  "Nodes and edges as the browser module reads them."
   [{:keys [nodes edges]}]
-  (-> {:nodes (for [{:keys [id label at size shape step] :as n} nodes]
-                {:id (name id) :label label :at at :size size
-                 :shape (name (or shape :box)) :color (color (:color n)) :step (or step 0)})
-       :edges (for [{:keys [from to step lane packet] :as e} edges]
-                {:from (name from) :to (name to) :step (or step 0) :lane (or lane 0)
-                 :color (color (:color e)) :packet (name (or packet :cube))})}
-      json/generate-string
-      (str/replace "</" "<\\/")))
+  {:nodes (for [{:keys [id label at size shape step] :as n} nodes]
+            {:id (name id) :label label :at at :size size
+             :shape (name (or shape :box)) :color (color (:color n)) :step (or step 0)})
+   :edges (for [{:keys [from to step lane packet] :as e} edges]
+            {:from (name from) :to (name to) :step (or step 0) :lane (or lane 0)
+             :color (color (:color e)) :packet (name (or packet :cube))})})
+
+(defn json-script
+  "A <script type=application/json> holding `data`. `</` is escaped so the
+  JSON can't close the element."
+  [class data]
+  [:script {:type "application/json" :class class}
+   (h/raw (str/replace (json/generate-string data) "</" "<\\/"))])
+
+(defn render-details
+  "Each node's :details Markdown rendered to Hiccup, by node id."
+  [nodes]
+  (into {} (for [{:keys [id details]} nodes :when details]
+             [id (markdown/render details)])))
+
+(defn details-templates
+  "The <template> elements a block's dialog is filled from."
+  [details]
+  (for [[id body] details]
+    [:template {:data-node (name id)} body]))
 
 (defn diagram [{:keys [title captions nodes edges height] :or {height "26rem"} :as spec}]
   (let [last-step (reduce max (dec (max 1 (count captions))) (keep :step (concat nodes edges)))
         {:keys [expr attrs controls]} (ui/step-state "iso" last-step 0)
-        details (into {} (for [{:keys [id details]} nodes :when details]
-                           [id (markdown/render details)]))]
+        details (render-details nodes)]
     [:figure (merge {:class "c-diagram c-iso not-prose"
                      :data-attr (ui/js-obj {"data-step" expr})}
                     attrs)
@@ -84,9 +99,8 @@
      [:ul {:class "c-iso__list"}
       (for [{:keys [id label]} nodes]
         [:li [:strong label] (get details id)])]
-     (for [[id body] details]
-       [:template {:data-node (name id)} body])
-     [:script {:type "application/json" :class "c-iso__scene"} (h/raw (scene-json spec))]
+     (details-templates details)
+     (json-script "c-iso__scene" (world-data spec))
      (when (seq captions)
        [:figcaption {:class "c-diagram__captions"}
         (for [[i caption] (map-indexed vector captions)]

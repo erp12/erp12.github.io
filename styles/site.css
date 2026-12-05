@@ -1038,3 +1038,85 @@
 .c-talk__count { font-family: var(--font-mono); font-size: 0.75rem; color: var(--ink-2); min-width: 4rem; text-align: center; }
 .c-talk__progress { position: fixed; left: 0; right: 0; bottom: 0; height: 3px; background: var(--paper-2); }
 .c-talk__bar { height: 100%; width: 0; background: var(--accent); transition: width .3s ease; }
+
+/* 8. Scene posts (blog.scene, static/js/scene.js) ----------------------------- */
+
+/* Without JavaScript a scene post reads as an ordinary post. */
+.c-scene__stage, .c-scene__present { display: none; }
+.c-scene__story { max-width: 46rem; margin: 0 auto; padding: 2rem 1.5rem 4rem; }
+.c-scene__section + .c-scene__section { margin-top: 2rem; }
+.c-scene__header { margin-bottom: 1.5rem; }
+
+.is-scene-ready {
+  .c-scene__stage { display: block; position: fixed; inset: 0; z-index: 0; background: var(--paper-2); }
+  .c-scene__stage.is-pointing { cursor: pointer; }
+  .c-scene__panels, .c-scene__canvas, .c-scene__labels { position: absolute !important; inset: 0; }
+  .c-scene__labels { pointer-events: none; }
+  .c-masthead, .c-footer { position: relative; z-index: 2; background: var(--paper); }
+
+  .c-scene__story { position: relative; z-index: 1; max-width: none; padding: 0; pointer-events: none; }
+  .c-scene__section {
+    display: flex;
+    align-items: flex-start;
+    min-height: 100vh;
+    margin: 0;
+    padding: 24vh 4vw 30vh;
+  }
+  .c-scene__section--opening { padding-top: 10vh; }
+  .c-scene__section[data-side="left"] { justify-content: flex-start; }
+  .c-scene__section[data-side="right"] { justify-content: flex-end; }
+  .c-scene__section[data-side="bottom"] { justify-content: center; }
+  .c-scene__card {
+    pointer-events: auto;
+    width: min(34rem, 38vw);
+    max-width: none;
+    padding: 1.6rem 1.9rem;
+    background: color-mix(in srgb, var(--card) 92%, transparent);
+    backdrop-filter: blur(6px);
+    border: 1px solid var(--rule);
+    border-radius: 8px;
+    box-shadow: 0 12px 40px rgb(27 25 21 / 0.08);
+    opacity: 0.45;
+    transition: opacity .4s;
+  }
+  .c-scene__section[data-side="bottom"] .c-scene__card { width: min(46rem, 92vw); }
+  .c-scene__section.is-current .c-scene__card { opacity: 1; }
+  .c-scene__card > :first-child { margin-top: 0; }
+  .c-scene__card > :last-child { margin-bottom: 0; }
+
+  /* Code blocks shown on panels in the scene. */
+  .c-scene-panel.is-in-scene { width: 620px; }
+  .c-scene-panel.is-in-scene .c-code { margin: 0; }
+  .c-scene-panel.is-screen-reader-copy {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+
+  .c-scene__present { display: inline-flex; position: fixed; right: 1.2rem; bottom: 1.2rem; z-index: 3; background: var(--card); }
+
+  /* Narrow screens: the scene sits in the top part of the screen and the text
+     scrolls underneath it. */
+  @media (max-width: 52rem) {
+    .c-scene__stage { bottom: auto; height: 45vh; z-index: 2; border-bottom: 1px solid var(--rule); }
+    .c-scene__story { padding-top: 45vh; }
+    .c-scene__section { min-height: 70vh; padding: 2rem 1rem 30vh; }
+    .c-scene__section--opening { padding-top: 2rem; }
+    .c-scene__card, .c-scene__section[data-side="bottom"] .c-scene__card { width: 100%; }
+  }
+}
+
+/* Presenting: one section at a time over the scene. */
+.is-presenting {
+  overflow: hidden;
+  .c-masthead, .c-footer { display: none; }
+  .c-scene__section {
+    position: fixed;
+    inset: 0;
+    min-height: 0;
+    padding: 6vh 4vw;
+    align-items: center;
+    pointer-events: none;
+  }
+  .c-scene__section:not(.is-current) { display: none; }
+  .c-scene__section[data-side="bottom"] { align-items: flex-end; }
+  .c-scene__card { max-height: 88vh; overflow: auto; animation: c-reveal .4s ease both; }
+}
