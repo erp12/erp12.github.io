@@ -23,9 +23,12 @@
   ;; the name doesn't matter; with :git/sha it's also how tools.deps infers the
   ;; repo URL (io.github.<user>/<repo>) unless the coordinate has a :git/url.
   :clark-lib     io.github.erp12/clark
+  ;; Git URL for any Clark coordinate with a :git/sha and no :git/url of its
+  ;; own. Clark is private, so this uses SSH rather than the inferred HTTPS URL.
+  :clark-url     "git@github.com:erp12/clark.git"
   ;; Used when a post's front matter has no :clark-version.
-  :default-clark {:local/root "../clark"}
-  ;; Used by `bb examples --check --latest`.
-  :latest-clark  {:local/root "../clark"}
+  :default-clark {:git/sha "1d94e1ea9a5b7f35c493587f816a30c97c47a025"}
+  ;; Used by `bb examples --check --latest`. Bump the sha to follow Clark's main.
+  :latest-clark  {:git/sha "1d94e1ea9a5b7f35c493587f816a30c97c47a025"}
   ;; Per-form evaluation timeout.
   :timeout-ms    120000}}

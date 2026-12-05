@@ -91,9 +91,18 @@ else
 fi
 
 clark_root=$(sed -n 's/.*:default-clark *{:local\/root *"\([^"]*\)"}.*/\1/p' site.edn | head -1)
+clark_sha=$(sed -n 's/.*:default-clark *{.*:git\/sha *"\([0-9a-f]*\)".*/\1/p' site.edn | head -1)
+clark_url=$(sed -n 's/.*:clark-url *"\([^"]*\)".*/\1/p' site.edn | head -1)
 if [ -n "$clark_root" ]; then
   if [ -f "$clark_root/deps.edn" ]; then row clark ok "$clark_root (default :clark-version)"
   else row clark MISSING "no Clark checkout at $clark_root (site.edn :default-clark); clone it there or change the path"; fi
+elif [ -n "$clark_sha" ] && [ -n "$clark_url" ]; then
+  if GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND="ssh -o BatchMode=yes -o ConnectTimeout=5" \
+       git ls-remote "$clark_url" HEAD >/dev/null 2>&1; then
+    row clark ok "git ${clark_sha:0:7} from $clark_url (default :clark-version)"
+  else
+    row clark DOWN "can't read $clark_url (site.edn :clark-url); check git/SSH access to the repo"
+  fi
 fi
 
 spark_host=${SPARK_CONNECT_HOST:-localhost}

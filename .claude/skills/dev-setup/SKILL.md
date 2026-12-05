@@ -35,7 +35,7 @@ To upgrade an old version, use the same package manager (`brew upgrade babashka`
 
 - A JDK, pinned to this project with SDKMAN. See "Project JDK" below.
 - Clojure CLI: `brew install clojure/tools/clojure`, or the install script at https://clojure.org/guides/install_clojure. If Homebrew pulls in its own OpenJDK as a dependency, leave it: `bb examples` still runs on the project's pinned JDK.
-- Clark: by default the examples run against a checkout at `../clark` (`:default-clark` in `site.edn`). Ask the person where their Clark repo is. Clone it beside this repo, or point `:default-clark` at the existing path. Don't guess a clone URL.
+- Clark: by default the examples run against a commit of the private `erp12/clark` repo (`:default-clark` in `site.edn`), fetched over SSH from `:clark-url`. This needs an SSH key with read access to the repo; `git ls-remote git@github.com:erp12/clark.git HEAD` confirms it. To run against a local checkout instead, set `:default-clark` to `{:local/root "<path>"}`.
 - Spark Connect server: the script probes `localhost:15002`. Override with `SPARK_CONNECT_HOST`/`SPARK_CONNECT_PORT`. A local one: download Spark 3.5+ or 4.x, then run `$SPARK_HOME/sbin/start-connect-server.sh`. On Spark 3.5 this also needs `--packages org.apache.spark:spark-connect_2.12:<spark version>`; Spark 4 includes Connect. Stop it with `sbin/stop-connect-server.sh`.
 
 ## Project JDK (SDKMAN)

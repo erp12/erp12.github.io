@@ -77,7 +77,7 @@ bb examples reading-parquet
 ```
 
 1. bb parses the post and collects its `:run` blocks. Each block's key is a hash of its source, and each block is split into top-level forms.
-2. It starts `clojure -X:examples` (see `deps.edn`) with Clark added through `-Sdeps`, using the post's `:clark-version`. That can be `{:git/tag … :git/sha …}`, a bare sha string, a path like `"../clark"`, or nothing, in which case `:default-clark` from `site.edn` is used (`../clark`).
+2. It starts `clojure -X:examples` (see `deps.edn`) with Clark added through `-Sdeps`, using the post's `:clark-version`. That can be `{:git/tag … :git/sha …}`, a bare sha string, a path like `"../clark"`, or nothing, in which case `:default-clark` from `site.edn` is used. Git coordinates without a `:git/url` are fetched from `:clark-url`, which reaches the private Clark repo over SSH.
 3. The runner (`examples/src/blog/examples/runner.clj`) evaluates every form in order in one namespace per post, so later blocks see earlier `def`s. For each form it records stdout, the value (converted to plain data by `present`) and any exception.
 4. Results are written to `outputs.edn`, keyed by snippet hash. Results for blocks that no longer exist are dropped.
 
@@ -96,7 +96,7 @@ Some non-obvious behaviour:
 
 ```shell
 bb examples --check            # pinned versions: is the output still reproducible?
-bb examples --check --latest   # against :latest-clark (../clark): which posts would change?
+bb examples --check --latest   # against :latest-clark: which posts would change?
 ```
 
 The check re-runs each post's blocks, compares the results with the committed ones (ignoring timings), lists the posts and blocks that are `changed`, `missing` or `error`, and exits 1 if anything drifted. It never overwrites anything. Then either re-capture with a newer `:clark-version`, or set `:outdated` to show a banner.

@@ -27,17 +27,19 @@
 (defn clark-coord
   "The tools.deps coordinate to run `doc` against."
   [site doc latest?]
-  (let [{:keys [default-clark latest-clark]} (:examples site)
-        v (get-in doc [:meta :clark-version])]
-    (cond
-      latest? latest-clark
-      (nil? v) default-clark
-      (map? v) v
-      (and (string? v) (re-find #"^[./~]" v)) {:local/root v}
-      (and (string? v) (re-matches #"[0-9a-f]{7,40}" v)) {:git/sha v}
-      :else (throw (ex-info (str "Can't turn :clark-version " (pr-str v) " into a dependency. "
-                                 "Use a path, a git sha, or {:git/tag \"v1.0.0\" :git/sha \"abc1234\"}.")
-                            {:clark-version v})))))
+  (let [{:keys [default-clark latest-clark clark-url]} (:examples site)
+        v     (get-in doc [:meta :clark-version])
+        coord (cond
+                latest? latest-clark
+                (nil? v) default-clark
+                (map? v) v
+                (and (string? v) (re-find #"^[./~]" v)) {:local/root v}
+                (and (string? v) (re-matches #"[0-9a-f]{7,40}" v)) {:git/sha v}
+                :else (throw (ex-info (str "Can't turn :clark-version " (pr-str v) " into a dependency. "
+                                           "Use a path, a git sha, or {:git/tag \"v1.0.0\" :git/sha \"abc1234\"}.")
+                                      {:clark-version v})))]
+    (cond-> coord
+      (and clark-url (:git/sha coord) (not (:git/url coord))) (assoc :git/url clark-url))))
 
 (defn pinned-jdk
   "The JDK home pinned by the project's .sdkmanrc (java=<identifier>), if
