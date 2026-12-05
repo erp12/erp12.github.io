@@ -13,6 +13,8 @@ bb serve                              # http://localhost:8080, drafts included, 
 
 The first build downloads the pinned Tailwind CLI into `.bin/`. Nothing else is needed to build the site: no JVM, Node or Spark.
 
+To see what's installed and what's missing (including the optional `bb examples` toolchain), run `.claude/skills/dev-setup/check.sh`. Or ask Claude Code to "set up the dev environment", which uses the `dev-setup` skill in `.claude/skills/`.
+
 | Task | What it does |
 |---|---|
 | `bb build` | Build into `public/`. Add `--drafts` to include drafts. |
