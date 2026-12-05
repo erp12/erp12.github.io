@@ -72,6 +72,11 @@
      [:link {:rel "stylesheet" :href (:fonts-url site)}]
      (when-not inline-css? [:link {:rel "stylesheet" :href "/css/site.css"}])
      extra-head
+     ;; Lets ES modules import Three.js by bare name; must precede any module script.
+     (when-let [three (:three-url site)]
+       [:script {:type "importmap"}
+        (h/raw (str "{\"imports\": {\"three\": \"" three "build/three.module.js\", "
+                    "\"three/addons/\": \"" three "examples/jsm/\"}}"))])
      [:script {:type "module" :src (:datastar-url site)}]]))
 
 (defn html-page

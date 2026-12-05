@@ -592,6 +592,75 @@
   }
   .c-diagram .c-steps__controls { background: transparent; padding-left: 0; padding-right: 0; }
 
+  /* --- isometric diagrams (blog.iso, static/js/iso.js) --- */
+  .c-iso__stage {
+    position: relative;
+    overflow: hidden;
+    background: var(--paper-2);
+    border-radius: 6px;
+    cursor: grab;
+  }
+  .c-iso:not(.is-mounted) .c-iso__stage { display: none; }
+  .c-iso__stage:active { cursor: grabbing; }
+  .c-iso__stage.is-pointing { cursor: pointer; }
+  .c-iso__canvas { display: block; outline: none; }
+  .c-iso__labels { position: absolute; inset: 0; pointer-events: none; }
+  .c-iso__label {
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    font-weight: 600;
+    color: var(--ink);
+    background: color-mix(in srgb, var(--card) 85%, transparent);
+    border: 1px solid var(--rule);
+    padding: 1px 6px;
+    border-radius: 4px;
+    white-space: nowrap;
+    opacity: 0;
+    transition: opacity .3s;
+  }
+  .c-iso__label.is-on { opacity: 1; }
+  .c-iso__reset { position: absolute; top: 0.5rem; right: 0.5rem; z-index: 1; background: var(--card); }
+  .c-iso__hint {
+    position: absolute; left: 50%; top: 50%; translate: -50% -50%; z-index: 1;
+    background: color-mix(in srgb, var(--ink) 85%, transparent);
+    color: var(--paper);
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    padding: 0.45rem 0.8rem;
+    border-radius: 6px;
+    opacity: 0;
+    transition: opacity .25s;
+    pointer-events: none;
+  }
+  .c-iso__hint.is-on { opacity: 1; }
+  /* The component list is the no-JavaScript view; once the 3D view mounts it
+     stays for screen readers only. */
+  .c-iso__list { margin: 0; padding-left: 1.2rem; font-family: var(--font-body); }
+  .c-iso__list li + li { margin-top: 0.5rem; }
+  .c-iso.is-mounted .c-iso__list {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+  .c-iso-dialog {
+    width: min(34rem, calc(100vw - 2rem));
+    margin: auto;
+    padding: 1.4rem 1.6rem 1.2rem;
+    background: var(--card);
+    color: var(--ink);
+    border: 1px solid var(--rule);
+    border-top: 3px solid var(--accent);
+    border-radius: 6px;
+    box-shadow: 0 20px 50px rgb(0 0 0 / 0.18);
+  }
+  .c-iso-dialog::backdrop { background: rgb(27 25 21 / 0.35); backdrop-filter: blur(2px); }
+  .c-iso-dialog__title { font-family: var(--font-display); font-size: 1.4rem; margin: 0 2rem 0.4rem 0; }
+  .c-iso-dialog__body > :first-child { margin-top: 0; }
+  .c-iso-dialog__body > :last-child { margin-bottom: 0; }
+  .c-iso-dialog__close {
+    position: absolute; top: 0.6rem; right: 0.8rem;
+    border: 0; background: none; font-size: 1.4rem; line-height: 1; color: var(--ink-3); cursor: pointer;
+  }
+  .c-iso-dialog__close:hover { color: var(--ink); }
+
   @keyframes c-reveal {
     from { opacity: 0; transform: translateY(6px); }
     to   { opacity: 1; transform: none; }

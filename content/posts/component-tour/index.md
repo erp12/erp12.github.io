@@ -122,3 +122,37 @@ With `{:trigger :scroll}` it plays through once when it scrolls into view:
 ```
 
 In a talk the same diagram steps forward with the arrow keys. See [the sample talk](/talks/clark-spark-connect/).
+
+## A deployment in 3D
+
+An isometric diagram draws an architecture as blocks on a grid. Drag to pan, hold Ctrl or ⌘ while scrolling (or pinch on a trackpad) to zoom, and click a block to read about it. The whole scene is EDN in a `component` fence: blocks with a position, size and colour, edges between them, and the step at which each one appears.
+
+```component
+[:iso/diagram
+ {:title    "A Spark Connect deployment"
+  :captions ["A client, a server and a cluster. Click any block for details."
+             "The client sends an unresolved plan to the server over gRPC."
+             "The driver plans the query and hands tasks to the executors."
+             "Each executor reads its partitions from object storage."
+             "Results stream back to the client as Arrow record batches."]
+  :nodes [{:id :client :label "Clojure client" :at [0 0] :size [2.2 1 2.2] :color :blue
+           :details "Clark in your REPL. It builds an **unresolved logical plan** as Clojure data and sends it to the server. Nothing runs locally."}
+          {:id :server :label "Spark Connect server" :at [6 0] :size [2.4 1.8 2.4] :color :orange
+           :details "Runs inside the Spark driver. It resolves the plan against the catalog, optimizes it with Catalyst and schedules tasks on the executors."}
+          {:id :e1 :label "Executor" :at [10.5 -3] :size [1.4 0.8 1.4] :color :violet :step 2
+           :details "A JVM on a worker node. It runs the tasks for one stage at a time."}
+          {:id :e2 :label "Executor" :at [10.5 0] :size [1.4 0.8 1.4] :color :violet :step 2
+           :details "A JVM on a worker node. It runs the tasks for one stage at a time."}
+          {:id :e3 :label "Executor" :at [10.5 3] :size [1.4 0.8 1.4] :color :violet :step 2
+           :details "A JVM on a worker node. It runs the tasks for one stage at a time."}
+          {:id :store :label "Object storage" :shape :cylinder :at [15 0] :size [2.2 1.4 2.2] :color :green :step 3
+           :details "Parquet files in S3, GCS or HDFS. Each executor reads only the partitions assigned to it."}]
+  :edges [{:from :client :to :server :step 1 :color :blue :lane -0.45}
+          {:from :server :to :e1 :step 2 :color :orange}
+          {:from :server :to :e2 :step 2 :color :orange}
+          {:from :server :to :e3 :step 2 :color :orange}
+          {:from :store :to :e1 :step 3 :color :green}
+          {:from :store :to :e2 :step 3 :color :green}
+          {:from :store :to :e3 :step 3 :color :green}
+          {:from :server :to :client :step 4 :color :violet :lane 0.45 :packet :batch}]}]
+```
