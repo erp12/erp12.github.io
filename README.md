@@ -81,7 +81,9 @@ bb examples reading-parquet
 3. The runner (`examples/src/blog/examples/runner.clj`) evaluates every form in order in one namespace per post, so later blocks see earlier `def`s. For each form it records stdout, the value (converted to plain data by `present`) and any exception.
 4. Results are written to `outputs.edn`, keyed by snippet hash. Results for blocks that no longer exist are dropped.
 
-Running it needs the [Clojure CLI](https://clojure.org/guides/install_clojure) and a Spark Connect server your snippets can reach, such as `sc://localhost:15002` from a local `start-connect-server.sh`.
+Running it needs a JDK 17+, the [Clojure CLI](https://clojure.org/guides/install_clojure) and a Spark Connect server your snippets can reach, such as `sc://localhost:15002` from a local `start-connect-server.sh`.
+
+The JDK is pinned per project with [SDKMAN](https://sdkman.io): a committed `.sdkmanrc` holds `java=<identifier>`. `bb examples` runs the JVM from that JDK even if your shell hasn't run `sdk env`. The `dev-setup` skill explains how to create the pin.
 
 Some non-obvious behaviour:
 

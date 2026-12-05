@@ -56,12 +56,38 @@ else
   row clojure MISSING "install: https://clojure.org/guides/install_clojure"
 fi
 
-if command -v java >/dev/null 2>&1; then
-  jv=$(java -version 2>&1 | grep -oE 'version "[0-9]+' | grep -oE '[0-9]+$' | head -1)
-  if [ -n "$jv" ] && [ "$jv" -ge "$MIN_JAVA" ]; then row java ok "JDK $jv"
-  else row java OLD "JDK ${jv:-?}; use $MIN_JAVA or newer"; fi
+java_major() {  # major version of the java binary at $1 ("1.8.0_452" → 8, "21.0.9" → 21)
+  "$1" -version 2>&1 | sed -n 's/.*version "\(1\.\)\{0,1\}\([0-9][0-9]*\).*/\2/p' | head -1
+}
+sdkman_dir=${SDKMAN_DIR:-$HOME/.sdkman}
+pin=$( [ -f .sdkmanrc ] && sed -n 's/^[[:space:]]*java[[:space:]]*=[[:space:]]*\([^[:space:]]*\).*/\1/p' .sdkmanrc | head -1 )
+
+if [ -d "$sdkman_dir" ]; then row sdkman ok "$sdkman_dir"
+else row sdkman MISSING "install: curl -s https://get.sdkman.io | bash (manages the project JDK)"; fi
+
+if [ -n "$pin" ]; then
+  pinned_java="$sdkman_dir/candidates/java/$pin/bin/java"
+  if [ -x "$pinned_java" ]; then
+    jv=$(java_major "$pinned_java")
+    if [ -n "$jv" ] && [ "$jv" -ge "$MIN_JAVA" ]; then row java ok "JDK $jv, $pin pinned in .sdkmanrc (bb examples uses it)"
+    else row java OLD "$pin is JDK ${jv:-?}; pin $MIN_JAVA or newer in .sdkmanrc"; fi
+    # Is this shell already on the pin? Compare resolved bin dirs (SDKMAN's
+    # `current` symlink is the global default, which may be a different JDK).
+    active=$(command -v java 2>/dev/null)
+    resolved() { (cd "$(dirname "$1")" 2>/dev/null && pwd -P); }
+    if [ -z "$active" ] || [ "$(resolved "$active")" != "$(resolved "$pinned_java")" ]; then
+      row "" note "this shell's java is ${active:-none}; run \`sdk env\` to switch to $pin"
+    fi
+  else
+    row java MISSING ".sdkmanrc pins $pin but it isn't installed; run: sdk env install"
+  fi
 else
-  row java MISSING "a JDK $MIN_JAVA+ (e.g. Temurin)"
+  if command -v java >/dev/null 2>&1; then
+    jv=$(java_major java)
+    row java UNPINNED "JDK ${jv:-?} from PATH; no .sdkmanrc yet, so pin one (see the skill)"
+  else
+    row java MISSING "no JDK; install SDKMAN, then pin one in .sdkmanrc (see the skill)"
+  fi
 fi
 
 clark_root=$(sed -n 's/.*:default-clark *{:local\/root *"\([^"]*\)"}.*/\1/p' site.edn | head -1)

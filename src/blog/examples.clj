@@ -39,6 +39,23 @@
                                  "Use a path, a git sha, or {:git/tag \"v1.0.0\" :git/sha \"abc1234\"}.")
                             {:clark-version v})))))
 
+(defn pinned-jdk
+  "The JDK home pinned by the project's .sdkmanrc (java=<identifier>), if
+  SDKMAN has it installed. `bb examples` runs the JVM with it, so the pin
+  applies whether or not the current shell ran `sdk env`. Returns nil (with
+  a warning when a pin exists but isn't installed) to fall back to the
+  `java` on PATH."
+  []
+  (when (fs/exists? ".sdkmanrc")
+    (when-let [id (second (re-find #"(?m)^\s*java\s*=\s*(\S+)" (slurp ".sdkmanrc")))]
+      (let [sdkman (or (System/getenv "SDKMAN_DIR") (str (fs/path (fs/home) ".sdkman")))
+            home   (fs/path sdkman "candidates" "java" id)]
+        (if (fs/exists? (fs/path home "bin" "java"))
+          (str home)
+          (do (println (str "WARN .sdkmanrc pins java=" id " but it isn't installed under " sdkman
+                            "; using the java on PATH. Install it with: sdk env install"))
+              nil))))))
+
 (defn- run-blocks!
   "Runs `blocks` in a fresh JVM. Returns {key result}."
   [site doc blocks coord]
@@ -56,7 +73,12 @@
     (fs/delete-if-exists out)
     (spit in (pr-str request))
     (println (str "→ " (:slug doc) ": " (count blocks) " block(s) against " (pr-str coord)))
-    (let [{:keys [exit]} (p/shell {:continue true}
+    (let [jdk (pinned-jdk)
+          _   (when jdk (println (str "  JDK " jdk " (from .sdkmanrc)")))
+          {:keys [exit]} (p/shell (cond-> {:continue true}
+                                    ;; the clojure script prefers $JAVA_CMD over java on PATH
+                                    jdk (assoc :extra-env {"JAVA_HOME" jdk
+                                                           "JAVA_CMD"  (str (fs/path jdk "bin" "java"))}))
                                   "clojure" "-Sdeps" (pr-str {:deps {lib coord}})
                                   "-X:examples" ":in" (pr-str in) ":out" (pr-str out))]
       (when (or (not (zero? exit)) (not (fs/exists? out)))
