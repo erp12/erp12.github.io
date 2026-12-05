@@ -1,0 +1,402 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Isometric diagram spike</title>
+<!-- Standalone spike for docs/isometric-diagrams.md. Not part of the site build.
+     Serve the docs/ folder over HTTP (ES modules don't load from file://):
+       python3 -m http.server -d docs 8765  →  http://localhost:8765/isometric-diagrams-spike.html -->
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+  }
+}
+</script>
+<style>
+  :root {
+    --bg: #f7f4ee; --ink: #1d1b18; --muted: #6b655c; --rule: #ddd6ca;
+    --stage: #efe9df; --ground: #e6dfd3; --grid: #d6cdbf; --accent: #c2410c;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #161513; --ink: #ece7df; --muted: #a39b8f; --rule: #34302b;
+      --stage: #1e1c19; --ground: #24211d; --grid: #34302b; --accent: #fb923c;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 18px/1.6 Georgia, serif; }
+  article { max-width: 46rem; margin: 0 auto; padding: 3rem 1rem 6rem; }
+  h1 { font-size: 1.8rem; line-height: 1.2; }
+  .iso { margin: 2rem -6rem; border: 1px solid var(--rule); border-radius: 14px;
+         overflow: hidden; background: var(--stage); }
+  @media (max-width: 62rem) { .iso { margin: 2rem 0; } }
+  .iso__stage { position: relative; height: 26rem; cursor: grab; }
+  .iso__stage:active { cursor: grabbing; }
+  .iso__stage canvas { display: block; outline: none; }
+  .iso__labels { position: absolute; inset: 0; pointer-events: none; }
+  .iso__label { font: 600 12px/1.2 ui-sans-serif, system-ui, sans-serif; color: var(--ink);
+                background: color-mix(in srgb, var(--stage) 82%, transparent);
+                padding: 2px 7px; border-radius: 6px; white-space: nowrap;
+                transition: opacity .3s; }
+  .iso__hint { position: absolute; left: 50%; top: 50%; translate: -50% -50%;
+               background: rgb(0 0 0 / .72); color: #fff; padding: .5rem .9rem; border-radius: 8px;
+               font: 14px ui-sans-serif, system-ui, sans-serif; opacity: 0; transition: opacity .25s;
+               pointer-events: none; }
+  .iso__hint.is-on { opacity: 1; }
+  .iso__bar { display: flex; align-items: center; gap: .6rem; padding: .6rem .9rem;
+              border-top: 1px solid var(--rule); font: 14px ui-sans-serif, system-ui, sans-serif; }
+  .iso__bar p { margin: 0; flex: 1; color: var(--muted); }
+  .iso__bar b { color: var(--accent); margin-right: .4rem; }
+  button { font: inherit; color: var(--ink); background: transparent; border: 1px solid var(--rule);
+           border-radius: 8px; padding: .25rem .7rem; cursor: pointer; }
+  button:disabled { opacity: .4; cursor: default; }
+  dialog { max-width: 32rem; border: 1px solid var(--rule); border-radius: 14px;
+           background: var(--bg); color: var(--ink); padding: 1.4rem 1.6rem; }
+  dialog::backdrop { background: rgb(0 0 0 / .35); backdrop-filter: blur(2px); }
+  dialog h2 { margin: 0 0 .5rem; font-size: 1.3rem; }
+  dialog code { font-size: .9em; }
+</style>
+</head>
+<body>
+<article>
+  <h1>Isometric diagram spike</h1>
+  <p>Prose before the diagram. Scrolling over the diagram scrolls the page. Hold <kbd>Ctrl</kbd>/<kbd>⌘</kbd>
+     while scrolling (or pinch on a trackpad) to zoom toward the cursor, and drag to pan. Click a block for
+     details. Step through with the buttons below it.</p>
+
+  <figure class="iso" id="spark-connect">
+    <div class="iso__stage">
+      <div class="iso__hint">Hold Ctrl or ⌘ and scroll to zoom</div>
+    </div>
+    <div class="iso__bar">
+      <button type="button" data-act="prev">←</button>
+      <button type="button" data-act="next">→</button>
+      <p><b data-num></b><span data-caption></span></p>
+      <button type="button" data-act="reset">Reset view</button>
+    </div>
+  </figure>
+
+  <p>Prose after the diagram. Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor
+     incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco
+     laboris nisi ut aliquip ex ea commodo consequat.</p>
+  <p style="height: 60vh"></p>
+</article>
+
+<dialog id="iso-dialog">
+  <h2 data-title></h2>
+  <div data-body></div>
+  <form method="dialog"><button>Close</button></form>
+</dialog>
+
+<script type="module">
+import * as THREE from 'three';
+import { MapControls } from 'three/addons/controls/MapControls.js';
+import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+
+// The scene as data: what the Markdown component fence would hold (as EDN) in the real thing.
+// Positions are [x z] on a grid; sizes are [width height depth]. A node appears at its :step;
+// an edge starts carrying packets at its :step.
+const SPEC = {
+  captions: [
+    'A Spark Connect deployment. Click any block for details.',
+    'The client sends an unresolved plan over gRPC.',
+    'The server plans the query and hands tasks to executors.',
+    'Executors read their partitions from storage.',
+    'Results stream back to the client as Arrow batches.',
+  ],
+  nodes: [
+    { id: 'client', label: 'Clojure client', at: [0, 0], size: [2.2, 1.0, 2.2], color: '#5b8def', step: 0,
+      details: '<p>Clark running in your REPL. It builds an unresolved logical plan as plain Clojure data and sends it to the server. Nothing runs locally.</p>' },
+    { id: 'server', label: 'Spark Connect server', at: [6, 0], size: [2.4, 1.8, 2.4], color: '#e8833a', step: 0,
+      details: '<p>Runs inside the Spark driver. Resolves the plan against the catalog, optimizes it with Catalyst and schedules tasks.</p>' },
+    { id: 'e1', label: 'Executor', at: [10.5, -3], size: [1.4, 0.8, 1.4], color: '#a78bfa', step: 2,
+      details: '<p>A JVM on a worker node that runs tasks for one stage at a time.</p>' },
+    { id: 'e2', label: 'Executor', at: [10.5, 0], size: [1.4, 0.8, 1.4], color: '#a78bfa', step: 2,
+      details: '<p>A JVM on a worker node that runs tasks for one stage at a time.</p>' },
+    { id: 'e3', label: 'Executor', at: [10.5, 3], size: [1.4, 0.8, 1.4], color: '#a78bfa', step: 2,
+      details: '<p>A JVM on a worker node that runs tasks for one stage at a time.</p>' },
+    { id: 'store', label: 'Object storage', shape: 'cylinder', at: [15, 0], size: [2.2, 1.4, 2.2], color: '#4fb286', step: 3,
+      details: '<p>Parquet files in S3, GCS or HDFS. Each executor reads only the partitions assigned to it.</p>' },
+  ],
+  edges: [
+    { from: 'client', to: 'server', step: 1, color: '#5b8def', lane: -0.45 },
+    { from: 'server', to: 'e1', step: 2, color: '#e8833a' },
+    { from: 'server', to: 'e2', step: 2, color: '#e8833a' },
+    { from: 'server', to: 'e3', step: 2, color: '#e8833a' },
+    { from: 'store', to: 'e1', step: 3, color: '#4fb286' },
+    { from: 'store', to: 'e2', step: 3, color: '#4fb286' },
+    { from: 'store', to: 'e3', step: 3, color: '#4fb286' },
+    { from: 'server', to: 'client', step: 4, color: '#a78bfa', lane: 0.45, packet: 'batch' },
+  ],
+};
+
+const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
+function mount(figure, spec) {
+  const stage = figure.querySelector('.iso__stage');
+  const hint = figure.querySelector('.iso__hint');
+  const lastStep = spec.captions.length - 1;
+  let step = 0;
+
+  // Renderer, plus an HTML overlay for labels so text stays crisp and takes the page's fonts.
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  stage.prepend(renderer.domElement);
+  const labels = new CSS2DRenderer();
+  labels.domElement.className = 'iso__labels';
+  stage.append(labels.domElement);
+
+  const scene = new THREE.Scene();
+
+  // Isometric view: an orthographic camera looking down the (1, 1, 1) diagonal.
+  const VIEW = 10; // world units visible vertically at zoom 1
+  const camera = new THREE.OrthographicCamera();
+  // Every node's corners (at every step), so the starting view frames the whole diagram.
+  const corners = [];
+  for (const n of spec.nodes) {
+    const [w, h, d] = n.size;
+    for (const dx of [-w / 2, w / 2]) for (const y of [0, h + 0.6]) for (const dz of [-d / 2, d / 2])
+      corners.push(new THREE.Vector3(n.at[0] + dx, y, n.at[1] + dz));
+  }
+  const center = new THREE.Box3().setFromPoints(corners).getCenter(new THREE.Vector3()).setY(0);
+  const home = () => {
+    camera.position.copy(center).add(new THREE.Vector3(1, 1, 1).multiplyScalar(40));
+    camera.lookAt(center);
+    camera.updateMatrixWorld();
+    // Fit: project the corners into camera space, recentre on them, and zoom so they fill ~90%.
+    const box = new THREE.Box3().setFromPoints(corners.map((c) => c.clone().applyMatrix4(camera.matrixWorldInverse)));
+    const shift = new THREE.Vector3((box.min.x + box.max.x) / 2, (box.min.y + box.max.y) / 2, 0)
+      .applyQuaternion(camera.quaternion);
+    // Slide along the ground plane so the orbit target stays at y = 0.
+    shift.addScaledVector(new THREE.Vector3(1, 1, 1).normalize(), -shift.y / (1 / Math.sqrt(3)));
+    camera.position.add(shift);
+    camera.zoom = 0.9 * Math.min((camera.right - camera.left) / (box.max.x - box.min.x),
+                                 (camera.top - camera.bottom) / (box.max.y - box.min.y));
+    camera.updateProjectionMatrix();
+    controls.target.copy(center).add(shift);
+    controls.update();
+  };
+
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8070, 2.2));
+  const sun = new THREE.DirectionalLight(0xffffff, 2.2);
+  sun.position.set(-6, 14, 9);
+  sun.position.add(center);
+  sun.target.position.copy(center);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14 });
+  sun.shadow.bias = -0.0005;
+  scene.add(sun, sun.target);
+
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(200, 200),
+                                new THREE.MeshLambertMaterial({ color: css('--ground') }));
+  ground.rotation.x = -Math.PI / 2;
+  ground.receiveShadow = true;
+  scene.add(ground);
+  const grid = new THREE.GridHelper(200, 200, css('--grid'), css('--grid'));
+  grid.position.y = 0.002;
+  scene.add(grid);
+
+  // Nodes: a lit mesh with a dark outline, rising out of the ground when its step arrives.
+  const byId = {};
+  const pickable = [];
+  for (const n of spec.nodes) {
+    const [w, h, d] = n.size;
+    const geo = n.shape === 'cylinder'
+      ? new THREE.CylinderGeometry(w / 2, w / 2, h, 40)
+      : new THREE.BoxGeometry(w, h, d);
+    geo.translate(0, h / 2, 0); // sit on the ground so scaling y grows it upward
+    const mat = new THREE.MeshLambertMaterial({ color: n.color });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.castShadow = true;
+    mesh.position.set(n.at[0], 0, n.at[1]);
+    const outline = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 30),
+      new THREE.LineBasicMaterial({ color: new THREE.Color(n.color).multiplyScalar(0.45) }));
+    mesh.add(outline);
+    const el = document.createElement('div');
+    el.className = 'iso__label';
+    el.textContent = n.label;
+    const label = new CSS2DObject(el);
+    label.position.set(0, h + 0.35, 0);
+    label.center.set(0.5, 1);
+    mesh.add(label);
+    mesh.userData = { node: n, grow: n.step === 0 ? 1 : 0, label: el, base: new THREE.Color(n.color) };
+    mesh.scale.y = Math.max(mesh.userData.grow, 0.001);
+    scene.add(mesh);
+    byId[n.id] = mesh;
+    pickable.push(mesh);
+  }
+
+  // Edges: an L-shaped flat track on the ground, with packets that travel along it.
+  const flows = [];
+  for (const e of spec.edges) {
+    const a = byId[e.from].position, b = byId[e.to].position;
+    const lane = e.lane ?? 0;
+    const y = 0.04;
+    const midX = (a.x + b.x) / 2;
+    const pts = [
+      new THREE.Vector3(a.x, y, a.z + lane),
+      new THREE.Vector3(midX, y, a.z + lane),
+      new THREE.Vector3(midX, y, b.z + lane),
+      new THREE.Vector3(b.x, y, b.z + lane),
+    ];
+    const path = new THREE.CurvePath();
+    for (let i = 0; i < pts.length - 1; i++) {
+      if (!pts[i].equals(pts[i + 1])) path.add(new THREE.LineCurve3(pts[i], pts[i + 1]));
+    }
+    const group = new THREE.Group();
+    const trackMat = new THREE.MeshLambertMaterial({ color: e.color, transparent: true, opacity: 0.55 });
+    for (const c of path.curves) {
+      const len = c.v1.distanceTo(c.v2);
+      const track = new THREE.Mesh(new THREE.BoxGeometry(len + 0.14, 0.03, 0.14), trackMat);
+      track.position.copy(c.v1).add(c.v2).multiplyScalar(0.5);
+      track.rotation.y = -Math.atan2(c.v2.z - c.v1.z, c.v2.x - c.v1.x);
+      group.add(track);
+    }
+    const packets = [];
+    const count = Math.max(2, Math.round(path.getLength() / 2.2));
+    const pGeo = e.packet === 'batch' ? new THREE.BoxGeometry(0.5, 0.28, 0.36) : new THREE.BoxGeometry(0.3, 0.3, 0.3);
+    const pMat = new THREE.MeshLambertMaterial({ color: e.color });
+    for (let i = 0; i < count; i++) {
+      const p = new THREE.Mesh(pGeo, pMat);
+      p.castShadow = true;
+      p.userData.offset = i / count;
+      group.add(p);
+      packets.push(p);
+    }
+    group.visible = false;
+    scene.add(group);
+    flows.push({ edge: e, path, group, packets, speed: 0.12 * (6 / path.getLength()) });
+  }
+
+  // Pan and zoom. Rotation stays locked so the isometric angle never changes.
+  const controls = new MapControls(camera, renderer.domElement);
+  controls.enableRotate = false;
+  controls.enableDamping = true;
+  controls.zoomToCursor = true;
+  controls.minZoom = 0.6;
+  controls.maxZoom = 5;
+  // Inside an article, a plain scroll wheel must scroll the page. Zoom only with Ctrl/⌘
+  // (trackpad pinch arrives as a wheel event with ctrlKey set).
+  let hintTimer;
+  renderer.domElement.addEventListener('wheel', (ev) => {
+    controls.enableZoom = ev.ctrlKey || ev.metaKey;
+    if (!controls.enableZoom) {
+      hint.classList.add('is-on');
+      clearTimeout(hintTimer);
+      hintTimer = setTimeout(() => hint.classList.remove('is-on'), 900);
+    }
+  }, { capture: true });
+  // Let one-finger vertical swipes scroll the page on touch screens; two fingers pan and zoom.
+  controls.touches.ONE = null;
+  renderer.domElement.style.touchAction = 'pan-y';
+
+  // Click (but not drag) to open details; hover to highlight.
+  const ray = new THREE.Raycaster();
+  const ndc = new THREE.Vector2();
+  const pick = (ev) => {
+    const r = renderer.domElement.getBoundingClientRect();
+    ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+    const hit = ray.intersectObjects(pickable.filter((m) => m.userData.grow > 0.5), false)[0];
+    return hit?.object;
+  };
+  let down = null, hovered = null;
+  renderer.domElement.addEventListener('pointerdown', (ev) => { down = [ev.clientX, ev.clientY]; });
+  renderer.domElement.addEventListener('pointerup', (ev) => {
+    if (!down || Math.hypot(ev.clientX - down[0], ev.clientY - down[1]) > 5) return;
+    const mesh = pick(ev);
+    if (mesh) openDetails(mesh.userData.node);
+  });
+  renderer.domElement.addEventListener('pointermove', (ev) => {
+    const mesh = ev.buttons ? null : pick(ev);
+    if (mesh === hovered) return;
+    if (hovered) hovered.material.color.copy(hovered.userData.base);
+    hovered = mesh;
+    if (hovered) hovered.material.color.copy(hovered.userData.base).offsetHSL(0, 0, 0.12);
+    stage.style.cursor = hovered ? 'pointer' : '';
+  });
+
+  // Steps.
+  const num = figure.querySelector('[data-num]');
+  const caption = figure.querySelector('[data-caption]');
+  const prev = figure.querySelector('[data-act=prev]');
+  const next = figure.querySelector('[data-act=next]');
+  const setStep = (s) => {
+    step = Math.max(0, Math.min(lastStep, s));
+    num.textContent = step === 0 ? '' : step;
+    caption.textContent = spec.captions[step];
+    prev.disabled = step === 0;
+    next.disabled = step === lastStep;
+  };
+  prev.onclick = () => setStep(step - 1);
+  next.onclick = () => setStep(step + 1);
+  figure.querySelector('[data-act=reset]').onclick = home;
+  setStep(Number(location.hash.match(/step=(\d+)/)?.[1] ?? 0)); // e.g. #step=4
+
+  // Size to the container.
+  const resize = () => {
+    const { width, height } = stage.getBoundingClientRect();
+    const aspect = width / height;
+    Object.assign(camera, { left: -VIEW * aspect / 2, right: VIEW * aspect / 2, top: VIEW / 2, bottom: -VIEW / 2,
+                            near: -200, far: 400 });
+    camera.updateProjectionMatrix();
+    renderer.setSize(width, height);
+    labels.setSize(width, height);
+  };
+  new ResizeObserver(resize).observe(stage);
+  resize();
+  home();
+
+  // Animate only while on screen.
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const clock = new THREE.Clock();
+  let t = 0;
+  const frame = () => {
+    const dt = Math.min(clock.getDelta(), 0.1);
+    t += dt;
+    for (const mesh of pickable) {
+      const want = mesh.userData.node.step <= step ? 1 : 0;
+      const u = mesh.userData;
+      u.grow = reduced ? want : u.grow + (want - u.grow) * Math.min(1, dt * 8);
+      mesh.scale.y = Math.max(u.grow, 0.001);
+      mesh.visible = u.grow > 0.01;
+      u.label.style.opacity = u.grow > 0.9 ? 1 : 0;
+    }
+    for (const f of flows) {
+      f.group.visible = f.edge.step <= step;
+      const active = f.edge.step === step || step === lastStep;
+      for (const p of f.packets) {
+        p.visible = active && !reduced;
+        const pos = f.path.getPointAt((p.userData.offset + t * f.speed) % 1);
+        p.position.set(pos.x, 0.2, pos.z);
+      }
+    }
+    controls.update();
+    renderer.render(scene, camera);
+    labels.render(scene, camera);
+  };
+  new IntersectionObserver(([entry]) => {
+    renderer.setAnimationLoop(entry.isIntersecting ? frame : null);
+    clock.getDelta();
+  }).observe(figure);
+}
+
+const dialog = document.getElementById('iso-dialog');
+function openDetails(node) {
+  dialog.querySelector('[data-title]').textContent = node.label;
+  dialog.querySelector('[data-body]').innerHTML = node.details;
+  dialog.showModal();
+}
+dialog.addEventListener('click', (ev) => { if (ev.target === dialog) dialog.close(); });
+
+mount(document.getElementById('spark-connect'), SPEC);
+</script>
+</body>
+</html>
