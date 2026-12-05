@@ -18,7 +18,7 @@ To see what's installed and what's missing (including the optional `bb examples`
 | Task | What it does |
 |---|---|
 | `bb build` | Build into `public/`. Add `--drafts` to include drafts. |
-| `bb serve [--port N]` | Dev server with clean URLs, plus `watch`. Refresh the browser to see changes (no live reload). |
+| `bb serve [--port N]` | Dev server with clean URLs, plus `watch`. Open pages reload after each successful rebuild. |
 | `bb watch [--drafts]` | Rebuild whenever `content/`, `src/`, `styles/`, `static/` or `site.edn` changes. |
 | `bb new-post <slug>` | Create `content/posts/<slug>/index.md` as a draft. |
 | `bb new-talk <slug>` | Create `content/talks/<slug>/index.md`. |

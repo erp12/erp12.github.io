@@ -63,7 +63,7 @@ Run these in order and stop at the first failure:
 
 1. `.claude/skills/dev-setup/check.sh` exits 0.
 2. `bb build` ends with `Built N post(s), M talk(s) into public/`. A warning about a `:run` block with no captured output is expected for the sample post, which leaves one block uncaptured on purpose.
-3. `bb serve` (leave it running), then `curl -sI http://localhost:8080/` returns `200`. Tell the person to open http://localhost:8080/. The server rebuilds on change, and they refresh the browser to see it.
+3. `bb serve` (leave it running), then `curl -sI http://localhost:8080/` returns `200`. Tell the person to open http://localhost:8080/. The server rebuilds on change and open pages reload themselves.
 4. Optional, if the examples toolchain was set up: `bb examples --check component-tour`. Its output should include a `JDK …/candidates/java/<identifier> (from .sdkmanrc)` line. It runs the post's blocks against the pinned Clark and reports drift without writing anything. The sample post calls a placeholder `clark` API, so failures there are expected until it's rewritten against the real API. A JVM that starts and resolves Clark is enough to show the setup works.
 
 ## Common failures

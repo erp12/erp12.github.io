@@ -8,7 +8,7 @@
    :task (cli/build *command-line-args*)}
 
   serve
-  {:doc  "Dev server on http://localhost:8080 (includes drafts, rebuilds on change). --port N"
+  {:doc  "Dev server on http://localhost:8080 (includes drafts, rebuilds and reloads on change). --port N"
    :task (cli/serve *command-line-args*)}
 
   watch
