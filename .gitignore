@@ -3,3 +3,8 @@
 /.cpcache/
 /.examples-tmp/
 .DS_Store
+
+# Editor tooling caches (clj-kondo config.edn, if added, stays tracked)
+/.clj-kondo/.cache/
+/.lsp/.cache/
+.nrepl-port
