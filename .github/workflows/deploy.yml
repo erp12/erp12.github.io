@@ -1,0 +1,66 @@
+# Builds the site with Babashka + the Tailwind standalone CLI and deploys it to
+# GitHub Pages. No JVM, Node or Spark: example outputs are read from the
+# committed outputs.edn files.
+#
+# One-time setup: Settings → Pages → Build and deployment → Source: "GitHub Actions".
+name: Deploy site
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Let an in-progress deploy finish; skip queued runs in between.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+env:
+  BB_VERSION: 1.13.219
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install Babashka
+        run: |
+          curl -fsSL --retry 3 \
+            "https://github.com/babashka/babashka/releases/download/v${BB_VERSION}/babashka-${BB_VERSION}-linux-amd64-static.tar.gz" \
+            | tar -xz -C /usr/local/bin bb
+          bb --version
+
+      # The pinned version lives in site.edn; .bin/ is keyed on that file.
+      - name: Cache Tailwind binary
+        uses: actions/cache@v4
+        with:
+          path: .bin
+          key: tailwind-${{ runner.os }}-${{ hashFiles('site.edn') }}
+
+      - name: Install Tailwind standalone CLI
+        run: bb tailwind-install
+
+      - name: Build
+        run: bb build
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: public
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

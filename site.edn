@@ -1,0 +1,31 @@
+;; Site-wide configuration. Everything the build needs to know about *this*
+;; site lives here; the code in src/ stays generic.
+{:title       "Site Name (placeholder)"   ; TODO: pick a name
+ :tagline     "Posts and talks on Clark, Clojure and Spark."
+ :description "Writing and talk materials about Clark, a Clojure client for Spark Connect."
+ :author      {:name "Eddie Pantridge"
+               :url  "https://github.com/erp12"}
+ :base-url    "https://erp12.github.io"   ; no trailing slash
+ :lang        "en"
+ ;; Set to a domain like "blog.example.com" to emit a CNAME file for GitHub Pages.
+ :domain      nil
+
+ ;; Front-end assets loaded from CDNs. Pin exact versions.
+ :datastar-url "https://cdn.jsdelivr.net/gh/starfederation/datastar@1.0.5/bundles/datastar.js"
+ :fonts-url    "https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT@0,9..144,300..900,0..100;1,9..144,300..900,0..100&family=Newsreader:ital,opsz,wght@0,6..72,300..700;1,6..72,300..700&family=JetBrains+Mono:ital,wght@0,400..700;1,400..700&display=swap"
+
+ ;; Tailwind standalone CLI version (downloaded to .bin/ by `bb tailwind-install`).
+ :tailwind-version "4.3.5"
+
+ ;; Settings for `bb examples` (the only part of the toolchain that needs a JVM).
+ :examples
+ {;; Maven-style lib name Clark is added under. With a :local/root coordinate
+  ;; the name doesn't matter; with :git/sha it's also how tools.deps infers the
+  ;; repo URL (io.github.<user>/<repo>) unless the coordinate has a :git/url.
+  :clark-lib     io.github.erp12/clark
+  ;; Used when a post's front matter has no :clark-version.
+  :default-clark {:local/root "../clark"}
+  ;; Used by `bb examples --check --latest`.
+  :latest-clark  {:local/root "../clark"}
+  ;; Per-form evaluation timeout.
+  :timeout-ms    120000}}
