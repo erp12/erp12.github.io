@@ -500,6 +500,13 @@
     transition: opacity .3s;
   }
   .c-scene__label.is-on { opacity: 1; }
+  .c-scene__label--region {
+    font-size: 0.95rem;
+    color: color-mix(in srgb, var(--region) 65%, var(--ink));
+    background: none;
+    border-color: transparent;
+    padding-inline: 0;
+  }
   .c-scene-dialog {
     width: min(34rem, calc(100vw - 2rem));
     margin: auto;

@@ -153,9 +153,55 @@ const collections = {
   },
 };
 
-// A mesh defined by a post: a box, cylinder, extruded SVG or collection
-// standing on y = 0, with an HTML label if it has one. Its userData holds its
-// `size` and its `labels`, which include those of its entries.
+// Fills `group` with a table of `m.cells`, rows of colours from back to front,
+// on a base in `m.color`. A cell without a colour is a low, pale tile.
+function makeGrid(group, m) {
+  const [w, h, d] = m.size, baseH = 0.2 * h;
+  const block = (x, y, z, size, color) => {
+    const mesh = solid(new THREE.BoxGeometry(...size), color);
+    mesh.position.set(x, y + size[1] / 2, z);
+    mesh.receiveShadow = true;
+    group.add(mesh);
+  };
+  block(0, 0, 0, [w, baseH, d], m.color);
+  const cw = w / m.cells[0].length, cd = d / m.cells.length, inset = 0.12 * Math.min(cw, cd);
+  const pale = new THREE.Color(m.color).lerp(new THREE.Color('white'), 0.75);
+  m.cells.forEach((row, r) => row.forEach((color, c) => {
+    block((c + 0.5) * cw - w / 2, baseH, (r + 0.5) * cd - d / 2,
+      [cw - inset, color ? h - baseH : 0.1 * h, cd - inset], color ?? pale);
+  }));
+}
+
+// Fills `group` with a tinted, outlined area of the ground. Regions don't write
+// depth, so the colours of overlapping ones mix.
+function makeRegion(group, { size: [w, , d], color }) {
+  const geo = new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2).translate(0, 0.01, 0);
+  group.add(
+    new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.22, depthWrite: false })),
+    new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color })));
+}
+
+// Pins the label `el` to a mesh of `size`. A solid shape's is over its middle.
+// A grid's or collection's is over its back edge, where it doesn't cover the
+// contents. A region's is outside its left corner, at the back or the front.
+function placeLabel(el, m, [w, h, d]) {
+  const label = new CSS2DObject(el);
+  if (m.shape === 'region') {
+    const front = m.labelSide === 'front';
+    el.classList.add('c-scene__label--region');
+    el.style.setProperty('--region', m.color);
+    label.position.set(-w / 2, 0, front ? d / 2 : -d / 2);
+    label.center.set(0, front ? 0 : 1);
+  } else {
+    label.position.set(0, h + 0.35, m.entries || m.cells ? -d / 2 : 0);
+    label.center.set(0.5, 1);
+  }
+  return label;
+}
+
+// A mesh defined by a post: a box, cylinder, extruded SVG, grid, region or
+// collection standing on y = 0, with an HTML label if it has one. Its userData
+// holds its `size` and its `labels`, which include those of its entries.
 function makeMesh(m) {
   let mesh, size = m.size, entries = [];
   if (m.entries) {
@@ -164,6 +210,12 @@ function makeMesh(m) {
   } else if (m.shape === 'svg') {
     mesh = new THREE.Group();
     loadSvg(mesh, m);
+  } else if (m.shape === 'grid') {
+    mesh = new THREE.Group();
+    makeGrid(mesh, m);
+  } else if (m.shape === 'region') {
+    mesh = new THREE.Group();
+    makeRegion(mesh, m);
   } else {
     const [w, h, d] = size;
     const geo = m.shape === 'cylinder'
@@ -178,11 +230,7 @@ function makeMesh(m) {
     const el = document.createElement('div');
     el.className = 'c-scene__label';
     el.textContent = m.label;
-    const label = new CSS2DObject(el);
-    // Over the back edge of a collection, where it doesn't cover the entries.
-    label.position.set(0, size[1] + 0.35, m.entries ? -size[2] / 2 : 0);
-    label.center.set(0.5, 1);
-    mesh.add(label);
+    mesh.add(placeLabel(el, m, size));
     mesh.userData.labels.push(el);
   }
   return mesh;
@@ -203,8 +251,8 @@ function tint(mesh, on) {
 function makeFlow(e, fromMesh, toMesh) {
   const from = fromMesh.position, to = toMesh.position;
   // Tracks run to the middle of a mesh, which hides the end, but stop at the
-  // side of a collection, where they would show between its platforms.
-  const side = ({ userData: { spec, size } }) => (spec.entries ? size[0] / 2 : 0);
+  // side of a collection or region, where they would show.
+  const side = ({ userData: { spec, size } }) => (spec.entries || spec.shape === 'region' ? size[0] / 2 : 0);
   const dir = Math.sign(to.x - from.x);
   let startX = from.x + dir * side(fromMesh), endX = to.x - dir * side(toMesh);
   if (dir * (endX - startX) <= 0) [startX, endX] = [from.x, to.x]; // no room between their sides
@@ -275,7 +323,7 @@ function makePanel({ el, at, width, tilt }, slabColor) {
 export function buildWorld(scene, spec, panels, themeEl) {
   const corners = {}; // id → points the camera frames for it
   const growers = []; // things that grow in at a step: {object, step, grow, apply}
-  const meshes = [];
+  const meshes = []; // the ones that can be clicked
   const byId = {};
 
   for (const m of spec.meshes) {
@@ -284,10 +332,13 @@ export function buildWorld(scene, spec, panels, themeEl) {
     mesh.userData.spec = m;
     scene.add(mesh);
     byId[m.id] = mesh;
-    meshes.push(mesh);
+    const region = m.shape === 'region';
+    if (!region) meshes.push(mesh);
     corners[m.id] = meshCorners(m.at, mesh.userData.size);
     growers.push({ object: mesh, step: m.step, grow: 0, apply(g) {
-      mesh.scale.y = Math.max(g, 0.001);
+      const s = Math.max(g, 0.001);
+      if (region) mesh.scale.set(s, 1, s); // flat, so it spreads out from its centre
+      else mesh.scale.y = s;
       for (const el of mesh.userData.labels) el.classList.toggle('is-on', g > 0.9);
     } });
   }

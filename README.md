@@ -84,7 +84,20 @@ Options a shot leaves out carry over from the shot before. The build warns about
 
 A `clojure :scene` fence holds a map of `:meshes` and `:edges`. Both kinds of fence hold EDN and are tagged `clojure` so that editors and GitHub highlight them. A section can have several, and ids are unique across the post.
 
-- **Meshes** are the solid objects in the scene. `:label` is the text shown above the mesh; a mesh without one has no label. `:at [x z]` is the centre, `:size [width height depth]`, `:shape` is `:box` (default), `:cylinder`, `:svg` or one of the collections below. An `:svg` mesh extrudes the SVG file named by `:src` (next to `index.md`), each filled path in its own colour, fitted inside `:size`. A path drawn over earlier ones stands taller, so a background shape becomes a lower plate. Its `:tilt` lays it `:flat` (default, extruded upward) or stands it `:upright-left` or `:upright-right`, like a panel. `:color` is a palette keyword (`:blue :orange :violet :green :sand :red :slate`, see `src/blog/scene.clj`) or a CSS colour. `:details` is Markdown shown in a dialog when the mesh is clicked.
+- **Meshes** are the solid objects in the scene. `:label` is the text shown above the mesh; a mesh without one has no label. `:at [x z]` is the centre, `:size [width height depth]`, `:shape` is `:box` (default), `:cylinder`, `:svg`, or a grid, region or collection, described below. An `:svg` mesh extrudes the SVG file named by `:src` (next to `index.md`), each filled path in its own colour, fitted inside `:size`. A path drawn over earlier ones stands taller, so a background shape becomes a lower plate. Its `:tilt` lays it `:flat` (default, extruded upward) or stands it `:upright-left` or `:upright-right`, like a panel. `:color` is a palette keyword (`:blue :orange :violet :green :sand :red :slate`, see `src/blog/scene.clj`) or a CSS colour. `:details` is Markdown shown in a dialog when the mesh is clicked.
+- **Grids** are tables of coloured cells, for drawing rows and columns. Their `:shape` is `:grid`. `:cells` is a vector of rows from back to front, each a vector of colours from left to right. Every row has the same length. A `nil` cell is a low, pale tile, for a value that's missing or filtered out. Cells divide `:size` evenly, and `:color` is the colour of the base under them.
+
+  ```clojure
+  {:id :kept :label "Keep rows" :shape :grid :at [0 0] :size [1.5 0.3 1.5]
+   :cells [[:blue :blue :blue]
+           [nil   nil   nil]
+           [:blue :blue :blue]]}
+  ```
+- **Regions** are tinted areas of the ground that other meshes stand on, for showing what belongs together. Their `:shape` is `:region` and their `:size` is `[width depth]`. Regions can overlap, and their colours mix where they do. The label sits outside the left corner at the back, or at the front with `:label-side :front`. Regions take no `:details`, and can't be entries or payloads.
+
+  ```clojure
+  {:id :cluster :label "Cluster" :shape :region :at [8 0] :size [8 9] :color :orange}
+  ```
 - **Collections** are meshes that hold other meshes, for drawing data structures. Their `:shape` is `:seq` or `:map`. A `:seq` stands each entry on a platform, from left to right, with a rail joining the platforms. A `:map` stands each key and its value on a platform, from back to front, with a rail down the left side. The platform is paler under the value. `:entries` is a vector of one or more meshes, or of `[key value]` pairs of meshes for a `:map`. An entry is written like any other mesh but without `:id`, `:at` or `:details`, and can be a collection itself. `:size` defaults to `[0.5 0.3 0.5]` for an entry that isn't a collection. A collection takes no `:size`, because it fits its entries, and its label sits above its back edge. `:color` is the colour of the platforms and rail.
 
   ```clojure

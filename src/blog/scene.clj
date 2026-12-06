@@ -22,8 +22,9 @@
         :else        (:slate palette)))
 
 (def ^:private collections #{:seq :map})
-(def ^:private shapes (into #{:box :cylinder :svg} collections))
+(def ^:private shapes (into #{:box :cylinder :svg :grid :region} collections))
 (def ^:private svg-tilts #{:flat :upright-left :upright-right})
+(def ^:private label-sides #{:back :front})
 
 (defn- default-size
   "`mesh` with `size` unless it has its own or is a collection, which takes none."
@@ -35,7 +36,8 @@
 (defn- resolve-mesh
   "Checks a mesh and the entries inside it, and points the :src of each SVG at
   the file's URL. `what` names the mesh in errors."
-  [{:keys [dir path url] :as post} what {:keys [shape src tilt size entries] :or {shape :box} :as mesh}]
+  [{:keys [dir path url] :as post} what
+   {:keys [shape src tilt size entries cells details label-side] :or {shape :box} :as mesh}]
   (let [fail! #(throw (ex-info (str path ": " what " " %) {:mesh mesh}))
         entry #(resolve-entry post (str %1 " of " what) %2)]
     (when-not (shapes shape)
@@ -49,6 +51,22 @@
           (when-not (or (nil? tilt) (svg-tilts tilt))
             (fail! (str "has :tilt " tilt ", but an SVG mesh's :tilt is one of " (str/join ", " (sort svg-tilts)))))
           (assoc mesh :src (str url src)))
+
+      :grid
+      (if (and (sequential? cells) (seq cells) (every? #(and (sequential? %) (seq %)) cells)
+               (apply = (map count cells)))
+        mesh
+        (fail! "needs :cells, a vector of rows of colours, all the same length, with nil for an empty cell"))
+
+      :region
+      (do (when-not (and (vector? size) (= 2 (count size)))
+            (fail! "needs :size [width depth]"))
+          (when details
+            (fail! "has :details, but regions can't be clicked"))
+          (when-not (or (nil? label-side) (label-sides label-side))
+            (fail! (str "has :label-side " (pr-str label-side) ", but :label-side is one of "
+                        (str/join ", " (sort label-sides)))))
+          (assoc mesh :size [(size 0) 0 (size 1)]))
 
       (:seq :map)
       (do (when size
@@ -73,6 +91,8 @@
   (let [fail! #(throw (ex-info (str path ": " what " " %) {:entry entry}))]
     (when-not (map? entry)
       (fail! (str "is " (pr-str entry) ", but an entry is a mesh, such as {:shape :cylinder :color :blue}")))
+    (when (= :region (:shape entry))
+      (fail! "is a :region, which can't be an entry"))
     (when-let [ks (seq (filter entry [:id :at :details]))]
       (fail! (str "has " (str/join ", " ks) ", which entries don't take")))
     (resolve-mesh post what (default-size [0.5 0.3 0.5] entry))))
@@ -86,6 +106,8 @@
     (when-not (or (false? payload) (map? payload))
       (fail! (str "has :payload " (pr-str payload) ", but :payload is a mesh, such as "
                   "{:shape :cylinder :size [0.4 0.2 0.4]}, or false for none")))
+    (when (and payload (= :region (:shape payload)))
+      (fail! "has a :region as its :payload, but regions can't move"))
     (when-let [ks (and payload (seq (filter payload [:id :at :details])))]
       (fail! (str "has a :payload with " (str/join ", " ks) ", which payloads don't take")))
     (when-not (and (number? speed) (pos? speed))
@@ -137,10 +159,12 @@
      {:meshes [] :edges [] :panels [] :defined {}}
      (map-indexed vector sections))))
 
-(defn- mesh-data [{:keys [label size shape src tilt entries] :as mesh}]
+(defn- mesh-data [{:keys [label size shape src tilt entries cells label-side] :as mesh}]
   (cond-> {:label label :size size :shape (name (or shape :box)) :color (color (:color mesh))}
-    src     (assoc :src src :tilt (name (or tilt :flat)))
-    entries (assoc :entries (for [e entries] (if (vector? e) (map mesh-data e) (mesh-data e))))))
+    src        (assoc :src src :tilt (name (or tilt :flat)))
+    cells      (assoc :cells (for [row cells] (map #(some-> % color) row)))
+    label-side (assoc :labelSide (name label-side))
+    entries    (assoc :entries (for [e entries] (if (vector? e) (map mesh-data e) (mesh-data e))))))
 
 (defn- world-data [{:keys [meshes edges panels]}]
   {:meshes (for [{:keys [id at step] :as mesh} meshes]
