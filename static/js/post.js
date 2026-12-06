@@ -71,15 +71,21 @@ const applyView = () => {
   camera.updateProjectionMatrix();
 };
 
-// The part of the stage, in pixels, that the shot's text leaves free.
-function freeRegion(text, w, h) {
+// The part of the stage, in pixels, that section i's text leaves free. Side
+// text is measured, so the CSS alone decides how wide it is.
+function freeRegion(i, w, h) {
+  const text = shots[i].text;
   if (narrow.matches) return { x: 0, y: 0, w, h };
-  if (text === 'left') return { x: w * 0.42, y: 0, w: w * 0.58, h };
-  if (text === 'right') return { x: 0, y: 0, w: w * 0.58, h };
-  return { x: 0, y: 0, w, h: h * 0.6 }; // bottom
+  if (text === 'bottom') return { x: 0, y: 0, w, h: h * 0.6 };
+  const card = sections[i].querySelector('.c-scene__card').getBoundingClientRect();
+  const { left, right } = stage.getBoundingClientRect();
+  return text === 'left'
+    ? { x: card.right - left, y: 0, w: right - card.right, h }
+    : { x: 0, y: 0, w: card.left - left, h };
 }
 
-function framing(shot) {
+function framing(i) {
+  const shot = shots[i];
   const pts = shot.focus.flatMap((id) => world.corners[id] ?? []);
   const coords = (pts.length ? pts : world.all).map((p) => {
     const d = p.clone().sub(base);
@@ -88,7 +94,7 @@ function framing(shot) {
   const xs = coords.map((c) => c[0]), ys = coords.map((c) => c[1]);
   const [minX, maxX, minY, maxY] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
   const { width: w, height: h } = stage.getBoundingClientRect();
-  const r = freeRegion(shot.text, w, h);
+  const r = freeRegion(i, w, h);
   const pxPerUnit = h / VIEW; // at zoom 1
   const zoom = Math.min(4, shot.zoom * 0.82 * Math.min(r.w / (maxX - minX), r.h / (maxY - minY)) / pxPerUnit);
   const k = pxPerUnit * zoom;
@@ -102,8 +108,8 @@ function framing(shot) {
 // Camera moves: ease from where the camera is to the new framing.
 let move = null;
 const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
-function frame(shot, instant) {
-  const to = framing(shot);
+function frame(i, instant) {
+  const to = framing(i);
   if (instant || reducedMotion.matches) { Object.assign(view, to); move = null; return; }
   move = { from: { ...view }, to, start: performance.now() };
 }
@@ -127,7 +133,7 @@ function setCurrent(i, instant = false) {
   if (presenting) history.replaceState(null, '', `#present/${i + 1}`);
   sections.forEach((s, k) => s.classList.toggle('is-current', k === i));
   root.dataset.side = shots[i].text;
-  frame(shots[i], instant);
+  frame(i, instant);
 }
 function fromScroll() {
   if (presenting) return;
@@ -184,7 +190,7 @@ function resize() {
   renderer.setSize(width, height);
   labels.setSize(width, height);
   panelLayer.setSize(width, height);
-  if (current >= 0) frame(shots[current], true);
+  if (current >= 0) frame(current, true);
   applyView();
 }
 new ResizeObserver(resize).observe(stage);
@@ -192,7 +198,7 @@ new ResizeObserver(resize).observe(stage);
 resize();
 const presentHash = location.hash.match(/^#present(?:\/(\d+))?$/);
 if (presentHash) present(true, Math.min(sections.length, Number(presentHash[1] || 1)) - 1);
-else { fromScroll(); frame(shots[current], true); }
+else { fromScroll(); frame(current, true); }
 
 const timer = new THREE.Timer();
 renderer.setAnimationLoop((now) => {
