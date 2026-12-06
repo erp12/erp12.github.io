@@ -28,7 +28,7 @@ Alternatives considered:
 
 ## Layout and fallbacks
 
-On wide screens the text takes about 40% of the width and the shot is framed in the rest; with the text at the bottom, the shot is framed in the top 60%. On narrow screens the scene is pinned to the top 45% of the screen and the text scrolls beneath it. Without JavaScript or WebGL the page is a single column of text with the code inline, and panels keep a copy in the text for screen readers. With reduced motion the camera cuts instead of moving and nothing animates.
+On wide screens the text takes about 40% of the width, up to a comfortable line length, and the shot is framed in whatever space it leaves; with the text at the bottom, the shot is framed in the top 60%. On narrow screens the scene is pinned to the top 45% of the screen and the text scrolls beneath it. Without JavaScript or WebGL the page is a single column of text with the code inline, and panels keep a copy in the text for screen readers. With reduced motion the camera cuts instead of moving and nothing animates.
 
 ## Open questions
 

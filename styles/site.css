@@ -736,7 +736,7 @@
   .c-scene__card {
     pointer-events: auto;
     min-width: 0;
-    width: min(34rem, 38vw);
+    width: clamp(28rem, 42vw, 46rem);
     max-width: none;
     padding: 1.6rem 1.9rem;
     background: color-mix(in srgb, var(--card) 92%, transparent);
@@ -747,7 +747,7 @@
     opacity: 0.45;
     transition: opacity .4s;
   }
-  .c-scene__section[data-side="bottom"] .c-scene__card { width: min(46rem, 92vw); }
+  .c-scene__section[data-side="bottom"] .c-scene__card { width: min(52rem, 92vw); }
   .c-scene__section.is-current .c-scene__card { opacity: 1; }
   .c-scene__card > :first-child { margin-top: 0; }
   .c-scene__card > :last-child { margin-bottom: 0; }
