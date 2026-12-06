@@ -111,7 +111,9 @@ function makeMesh(m) {
     el.className = 'c-scene__label';
     el.textContent = m.label;
     const label = new CSS2DObject(el);
-    label.position.set(0, h + 0.35, 0);
+    // A flat SVG is a picture seen from above, so its label sits at the back edge instead of over it.
+    const flat = m.shape === 'svg' && m.tilt === 'flat';
+    label.position.set(0, h + 0.35, flat ? -d / 2 : 0);
     label.center.set(0.5, 1);
     mesh.add(label);
     mesh.userData.label = el;
