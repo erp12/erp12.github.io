@@ -10,9 +10,7 @@
 
 ```clojure :scene
 {:meshes [{:id :clj-logo :shape :svg :src "clojure-logo.svg" :tilt :upright-left :at [-15 -3] :size [3 3 0.01]}
-          {:id :spark-logo :shape :svg :src "spark-logo.svg" :tilt :upright-left :at [-15 3] :size [5 3 0.01]}]
- :edges [{:from :clj-logo :to :clj-data :color :green}
-         {:from :spark-logo :to :spark-data :color :orange}]}
+          {:id :spark-logo :shape :svg :src "spark-logo.svg" :tilt :upright-left :at [-15 3] :size [5 3 0.01]}]}
 ```
 
 Apache Spark is a dominante framework for distributed computing, especially for large-scale processing of structured data. Spark is often associated with throughput. 
