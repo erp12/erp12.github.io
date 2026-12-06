@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { CSS3DObject } from 'three/addons/renderers/CSS3DRenderer.js';
+import { SVGLoader } from 'three/addons/loaders/SVGLoader.js';
 
 // Unit vector from the scene toward an isometric camera.
 export const ISO = new THREE.Vector3(1, 1, 1).normalize();
@@ -17,28 +18,106 @@ function blockCorners({ at, size: [w, h, d] }) {
   return out;
 }
 
-// A block: a lit mesh with a darker outline and an HTML label.
-function makeBlock(n) {
-  const [w, h, d] = n.size;
-  const geo = n.shape === 'cylinder'
-    ? new THREE.CylinderGeometry(w / 2, w / 2, h, 40)
-    : new THREE.BoxGeometry(w, h, d);
-  geo.translate(0, h / 2, 0); // sit on the ground, so scaling y grows it upward
-  const base = new THREE.Color(n.color);
+// A lit mesh in `color` with a darker outline. `base` is the colour hovering
+// brightens.
+function solid(geo, color) {
+  const base = new THREE.Color(color);
   const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: base }));
   mesh.castShadow = true;
-  mesh.position.set(n.at[0], 0, n.at[1]);
   mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 30),
     new THREE.LineBasicMaterial({ color: base.clone().multiplyScalar(0.45) })));
+  mesh.userData.base = base;
+  return mesh;
+}
+
+// Whether `pt` is inside the polygon `poly` (even-odd rule).
+function inside(pt, poly) {
+  let hit = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const a = poly[i], b = poly[j];
+    if ((a.y > pt.y) !== (b.y > pt.y) && pt.x < a.x + ((pt.y - a.y) * (b.x - a.x)) / (b.y - a.y)) hit = !hit;
+  }
+  return hit;
+}
+
+// Fills `group` with the SVG at `n.src`, each filled path extruded in its own
+// colour and fitted inside the node's size. `n.tilt` lays it flat (facing up)
+// or stands it facing +z (upright-left) or +x (upright-right). A path drawn
+// over earlier ones stands taller than them, so a background shape becomes a
+// lower plate.
+function loadLogo(group, n) {
+  const [w, h, d] = n.size;
+  // [plane width, plane height, extrusion depth, rotation, offset] per tilt.
+  // The extrusion grows along the inner group's +z.
+  const fits = {
+    flat:            [w, d, h, new THREE.Euler(-Math.PI / 2, 0, 0), [0, 0, 0]],
+    'upright-left':  [w, h, d, new THREE.Euler(0, 0, 0), [0, h / 2, -d / 2]],
+    'upright-right': [d, h, w, new THREE.Euler(0, Math.PI / 2, 0), [-w / 2, h / 2, 0]],
+  };
+  const [pw, ph, depth, rotation, offset] = fits[n.tilt] ?? fits.flat;
+  new SVGLoader().load(n.src, ({ paths }) => {
+    const filled = paths
+      .filter((p) => p.userData.style.fill && p.userData.style.fill !== 'none')
+      .map((p) => ({ color: p.color, shapes: p.toShapes() }))
+      .filter((p) => p.shapes.length);
+    for (const p of filled) p.outline = p.shapes.flatMap((s) => s.getPoints(8));
+    filled.forEach((p, j) => {
+      const under = filled.slice(0, j).filter((q) => p.outline.some((pt) => q.shapes.some((s) => inside(pt, s.getPoints(8)))));
+      p.layer = under.reduce((m, q) => Math.max(m, q.layer + 1), 0);
+    });
+    const layers = filled.reduce((m, p) => Math.max(m, p.layer), 0) + 1;
+    const box = new THREE.Box2().setFromPoints(filled.flatMap((p) => p.outline));
+    const size = box.getSize(new THREE.Vector2()), mid = box.getCenter(new THREE.Vector2());
+    const s = Math.min(pw / size.x, ph / size.y);
+    const logo = new THREE.Group();
+    logo.rotation.copy(rotation);
+    logo.position.fromArray(offset);
+    for (const p of filled) {
+      const t = (depth * (p.layer + 1)) / layers;
+      const geo = new THREE.ExtrudeGeometry(p.shapes, { depth: t, bevelEnabled: false, curveSegments: 24 });
+      // Centre it, flip SVG's downward y, and mirror z to keep faces outward,
+      // leaving the back at z = 0 and the front at z = t.
+      geo.translate(-mid.x, -mid.y, 0).scale(s, -s, -1).translate(0, 0, t);
+      logo.add(solid(geo, p.color));
+    }
+    group.add(logo);
+  });
+}
+
+// A block: a box, cylinder or extruded SVG, with an HTML label.
+function makeBlock(n) {
+  const [w, h, d] = n.size;
+  let block;
+  if (n.shape === 'svg') {
+    block = new THREE.Group();
+    loadLogo(block, n);
+  } else {
+    const geo = n.shape === 'cylinder'
+      ? new THREE.CylinderGeometry(w / 2, w / 2, h, 40)
+      : new THREE.BoxGeometry(w, h, d);
+    geo.translate(0, h / 2, 0); // sit on the ground, so scaling y grows it upward
+    block = solid(geo, n.color);
+  }
+  block.position.set(n.at[0], 0, n.at[1]);
   const el = document.createElement('div');
   el.className = 'c-scene__label';
   el.textContent = n.label;
   const label = new CSS2DObject(el);
   label.position.set(0, h + 0.35, 0);
   label.center.set(0.5, 1);
-  mesh.add(label);
-  mesh.userData = { node: n, base, label: el };
-  return mesh;
+  block.add(label);
+  Object.assign(block.userData, { node: n, label: el });
+  return block;
+}
+
+// Brightens every mesh of a block, or restores its colours.
+function tint(block, on) {
+  block.traverse((o) => {
+    if (o.isMesh && o.userData.base) {
+      o.material.color.copy(o.userData.base);
+      if (on) o.material.color.offsetHSL(0, 0, 0.1);
+    }
+  });
 }
 
 // An edge: an L-shaped track on the ground from one block to another, with
@@ -197,7 +276,10 @@ export function buildWorld(scene, spec, panels, themeEl) {
     const r = canvas.getBoundingClientRect();
     ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, camera);
-    return ray.intersectObjects(blocks.filter((m) => m.scale.y > 0.5), false)[0]?.object;
+    const hit = ray.intersectObjects(blocks.filter((b) => b.scale.y > 0.5), true).find((i) => i.object.isMesh);
+    let block = hit?.object;
+    while (block && !block.userData.node) block = block.parent;
+    return block;
   }
 
   return { corners, all, center, update, pick };
@@ -233,9 +315,9 @@ export function wirePicking(world, canvas, camera, container, onPointing) {
   canvas.addEventListener('pointermove', (ev) => {
     const mesh = ev.buttons ? null : world.pick(ev, canvas, camera);
     if (mesh === hovered) return;
-    if (hovered) hovered.material.color.copy(hovered.userData.base);
+    if (hovered) tint(hovered, false);
     hovered = mesh;
-    if (hovered) hovered.material.color.copy(hovered.userData.base).offsetHSL(0, 0, 0.1);
+    if (hovered) tint(hovered, true);
     onPointing(!!hovered);
   });
 }
