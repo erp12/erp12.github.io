@@ -237,9 +237,11 @@
     label-side (assoc :labelSide (name label-side))
     entries    (assoc :entries (for [e entries] (if (vector? e) (map mesh-data e) (mesh-data e))))))
 
+(defn- details? [mesh] (not (str/blank? (:details mesh))))
+
 (defn- world-data [{:keys [meshes edges loops panels]}]
   {:meshes (for [{:keys [id at step] :as mesh} meshes]
-             (assoc (mesh-data mesh) :id (name id) :at at :step step))
+             (assoc (mesh-data mesh) :id (name id) :at at :step step :details (details? mesh)))
    :edges  (for [{:keys [from to step lane payload speed] :as e} edges]
              {:from (name from) :to (name to) :step step :lane (or lane 0) :color (color (:color e))
               :payload (some-> payload mesh-data) :speed speed})
@@ -255,5 +257,5 @@
    [:script {:type "application/json" :class "c-scene__world"}
     ;; escape `</` so the JSON can't close the element
     (h/raw (str/replace (json/generate-string (world-data scene)) "</" "<\\/"))]
-   (for [{:keys [id details]} (:meshes scene) :when details]
+   (for [{:keys [id details] :as mesh} (:meshes scene) :when (details? mesh)]
      [:template {:data-mesh (name id)} (markdown/render details)])))

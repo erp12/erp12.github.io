@@ -397,7 +397,7 @@ function makePanel({ el, at, width, tilt }, slabColor) {
 export function buildWorld(scene, spec, panels, themeEl) {
   const corners = {}; // id → points the camera frames for it
   const growers = []; // things that grow in at a step: {object, step, grow, apply}
-  const meshes = []; // the ones that can be clicked
+  const meshes = []; // the ones that stop a click from reaching what's behind them
   const byId = {};
   const loops = spec.loops.map((l) => ({ ...l, t: 0 }));
 
@@ -501,7 +501,8 @@ export function buildWorld(scene, spec, panels, themeEl) {
     }
   }
 
-  // The visible mesh under a pointer event, if any.
+  // The mesh with details under a pointer event, if any. Meshes without them
+  // still hide the ones behind.
   const ray = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
   function pick(ev, canvas, camera) {
@@ -511,7 +512,7 @@ export function buildWorld(scene, spec, panels, themeEl) {
     const hit = ray.intersectObjects(meshes.filter((m) => m.visible), true).find((i) => i.object.isMesh);
     let mesh = hit?.object;
     while (mesh && !mesh.userData.spec) mesh = mesh.parent;
-    return mesh;
+    return mesh?.userData.spec.details ? mesh : null;
   }
 
   return { cornersAt, all, center, update, pick };
@@ -531,11 +532,12 @@ function openDetails(container, spec) {
   }
   dialog.querySelector('.c-scene-dialog__title').textContent = spec.label;
   const template = container.querySelector(`template[data-mesh="${CSS.escape(spec.id)}"]`);
-  dialog.querySelector('.c-scene-dialog__body').replaceChildren(template ? template.content.cloneNode(true) : '');
+  dialog.querySelector('.c-scene-dialog__body').replaceChildren(template.content.cloneNode(true));
   dialog.showModal();
 }
 
-// A click (not a drag) on a mesh opens its details; hovering highlights it.
+// A click (not a drag) on a mesh that has details opens them; hovering
+// highlights it.
 export function wirePicking(world, canvas, camera, container, onPointing) {
   let down = null, hovered = null;
   canvas.addEventListener('pointerdown', (ev) => { down = [ev.clientX, ev.clientY]; });
