@@ -290,3 +290,40 @@ A mesh can hold other meshes. `:shape :seq` draws its `:entries` in a row of box
 ```
 
 Frames can also change meshes from earlier sections, which go back to their places when the reader moves on.
+
+```clojure :shot
+{:focus [:orders] :text :left}
+```
+
+```clojure :scene
+{:meshes [{:id :orders :label "Orders" :shape :table :at [3 28] :color :violet
+           :columns ["id" "quantity" "bulk"]
+           :rows [[1 400 true]
+                  [2 3 false]
+                  [3 250 true]]
+           :hide ["bulk"]}]
+ :frames [{:orders {:hide []}}
+          {}
+          {:orders {:hide [1]}}
+          {}
+          {:orders {:hide ["bulk"]}}]}
+```
+
+## Changing data
+
+Frames can also change what a collection or table holds. `:hide` lists the parts to leave out: fields by name, and entries or rows by position. Each `:hide` replaces the one before, and the mesh's own `:hide` is what's missing at the start:
+
+```clojure
+{:meshes [{:id :orders :label "Orders" :shape :table
+           :at [3 28] :color :violet
+           :columns ["id" "quantity" "bulk"]
+           :rows [[1 400 true]
+                  [2 3 false]
+                  [3 250 true]]
+           :hide ["bulk"]}]
+ :frames [{:orders {:hide []}}
+          {}
+          {:orders {:hide [1]}}
+          {}
+          {:orders {:hide ["bulk"]}}]}
+```

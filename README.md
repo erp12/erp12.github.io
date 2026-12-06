@@ -122,7 +122,7 @@ A `clojure :scene` fence holds a map of `:meshes` and `:edges`, and can animate 
 
 ### Animation
 
-`:frames` in a `clojure :scene` fence moves, turns and resizes meshes in a loop while the reader is in that section:
+`:frames` in a `clojure :scene` fence moves, turns and resizes meshes, or changes the data they show, in a loop while the reader is in that section:
 
 ```clojure
 {:meshes [{:id :task :at [0 0] :size [0.8 0.8 0.8] :color :orange}
@@ -138,11 +138,27 @@ A `clojure :scene` fence holds a map of `:meshes` and `:edges`, and can animate 
   - `:at [x z]` moves the mesh. A mesh with edges can't move, because its edges stay in place.
   - `:turn` is how many degrees the mesh is turned anticlockwise, seen from above, from how it's defined. Meshes turn the shorter way round, so a full spin is made of steps under 180 degrees, as in `[{:fan {:turn 120}} {:fan {:turn 240}}]`.
   - `:scale` multiplies the mesh's size. `0` hides it.
+  - `:hide` takes parts out of a collection or table, which closes up around them; see below.
 - The loop starts from the scene as it's defined, takes each frame in turn, and then returns to the start. Anything a frame leaves out stays as it was in the frame before, so `{}` is a pause.
 - `:beat` is how many seconds each frame takes, and the return to the start (default 1).
 - `:ease` is `:smooth` (default), which slows down at each frame, or `:linear`, which keeps a constant speed, for continuous movement such as spinning.
 
-When the reader moves on, the meshes go back to how they're defined. Shots make room for everywhere the meshes they focus on move to in that section. To run loops with different timings in one section, give each its own `clojure :scene` fence. Two fences in a section can't change the same mesh.
+`:hide` is a vector of the fields and positions to leave out. A field is a key of a `:map`, a key of every map in a `:seq`, or the name of a `:table`'s column. A position is the number of an entry in a `:seq` or a row in a `:table`, counting from 0. Each `:hide` replaces the one before, so `[]` shows everything. To add something in a frame, define the mesh with it and hide it there:
+
+```clojure
+{:meshes [{:id :cities :shape :table :at [0 0] :color :orange
+           :columns ["name" "population" "megacity"]
+           :rows [["Tokyo" 37194000 true]
+                  ["Lisbon" 545923 false]]
+           :hide ["megacity"]}]
+ :frames [{:cities {:hide []}}                ; add the column
+          {:cities {:hide [1]}}               ; remove Lisbon
+          {:cities {:hide [1 "megacity"]}}]}  ; remove the column
+```
+
+A mesh grows and shrinks at its right and front sides. Like `:at`, `:hide` can't change in a frame if the mesh has edges.
+
+When the reader moves on, the meshes go back to how they're defined. Shots make room for everywhere the meshes they focus on move or grow to in that section. To run loops with different timings in one section, give each its own `clojure :scene` fence. Two fences in a section can't change the same mesh.
 
 ### Code fences
 

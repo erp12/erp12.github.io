@@ -19,25 +19,45 @@ Clojure and Apache Spark both run on the JVM, but sharing a runtime isn't why th
 
 ```clojure :scene
 {:meshes [{:id :spark-data :label "Spark DataFrame" :shape :table :at [-3.7 3] :color :orange
-           :columns ["name" "population" "country"]
-           :rows [["Tokyo" 37194000 nil]
-                  ["Lisbon" 545923 "PT"]
-                  ["Delhi" 32941000 nil]]}
+           :columns ["name" "population" "country" "megacity"]
+           :rows [["Tokyo" 37194000 nil true]
+                  ["Delhi" 32941000 nil true]
+                  ["Lisbon" 545923 "PT" false]]
+           :hide ["megacity"]}
           {:id :clj-data :label "Clojure vector of maps" :shape :seq :at [-3.7 -3] :color :green
            :entries [{:shape :map :color :blue
                       :entries [[:name "Tokyo"]
-                                [:population 37194000]]}
+                                [:population 37194000]
+                                [:megacity true]]}
+                     {:shape :map :color :blue
+                      :entries [[:name "Delhi"]
+                                [:population 32941000]
+                                [:megacity true]]}
                      {:shape :map :color :blue
                       :entries [[:name "Lisbon"]
                                 [:population 545923]
-                                [:country "PT"]]}
-                     {:shape :map :color :blue
-                      :entries [[:name "Delhi"]
-                                [:population 32941000]]}]}]}
+                                [:country "PT"]
+                                [:megacity false]]}]
+           :hide [:megacity]}]}
 ```
 
 ```clojure :shot
-{:focus [:clj-data :spark-data] :text :right :zoom 1.06}
+{:focus [:clj-data :spark-data] :text :right :zoom 1.1}
+```
+
+```clojure :scene
+{:frames [;; add a field
+          {:clj-data {:hide []} :spark-data {:hide []}}
+          {}
+          ;; filter on it
+          {:clj-data {:hide [2]} :spark-data {:hide [2]}}
+          {}
+          ;; drop it
+          {:clj-data {:hide [2 :megacity]} :spark-data {:hide [2 "megacity"]}}
+          {}
+          ;; concat the row that was filtered out
+          {:clj-data {:hide [:megacity]} :spark-data {:hide ["megacity"]}}]
+ :beat 1.2}
 ```
 
 ## Open data built from generic types

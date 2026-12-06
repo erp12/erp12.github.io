@@ -17,15 +17,18 @@ export const TO_CAMERA = new THREE.Vector3(
 
 const cssVar = (el, name) => getComputedStyle(el).getPropertyValue(name).trim();
 
-// A pose is where a mesh is, how far it's turned and how big it is: {at, turn,
-// scale}, with `turn` in degrees anticlockwise from above.
+// A pose is where a mesh is, how far it's turned, how big it is and which of its
+// parts show: {at, turn, scale, shown}. `turn` is in degrees anticlockwise from
+// above. `shown` is for collections (see makeCollection).
 const UP = new THREE.Vector3(0, 1, 0);
+
+// The number, or array of them, a fraction `k` of the way from `a` to `b`.
+const mix = (a, b, k) => (Array.isArray(a) ? a.map((x, i) => mix(x, b[i], k)) : a + (b - a) * k);
 
 // The pose a fraction `k` of the way from `a` to `b`, turning the shorter way.
 function between(a, b, k) {
-  const mix = (x, y) => x + (y - x) * k;
   const turn = 180 - (((a.turn - b.turn) % 360) + 540) % 360; // over -180, up to 180
-  return { at: a.at.map((x, i) => mix(x, b.at[i])), turn: a.turn + turn * k, scale: mix(a.scale, b.scale) };
+  return { at: mix(a.at, b.at, k), turn: a.turn + turn * k, scale: mix(a.scale, b.scale, k), shown: mix(a.shown, b.shown, k) };
 }
 
 export const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
@@ -37,11 +40,12 @@ function poseAt(loop, id, t) {
   return between(poses[i % poses.length], poses[(i + 1) % poses.length], loop.ease === 'linear' ? k : ease(k));
 }
 
-// The eight corners of a mesh of `size` in a pose, with room above it for a label.
-function meshCorners({ at, turn, scale }, [w, h, d]) {
+// The eight corners of a mesh of `size` in a pose, with room above it for a
+// label. `x0` and `z0` are where its back left corner is from its centre.
+function meshCorners({ at, turn, scale }, [w, h, d], [x0, z0]) {
   const out = [];
-  for (const dx of [-w / 2, w / 2]) for (const y of [0, h * scale + 0.6]) for (const dz of [-d / 2, d / 2])
-    out.push(new THREE.Vector3(dx * scale, y, dz * scale).applyAxisAngle(UP, THREE.MathUtils.degToRad(turn))
+  for (const x of [x0, x0 + w]) for (const y of [0, h * scale + 0.6]) for (const z of [z0, z0 + d])
+    out.push(new THREE.Vector3(x * scale, y, z * scale).applyAxisAngle(UP, THREE.MathUtils.degToRad(turn))
       .add(new THREE.Vector3(at[0], 0, at[1])));
   return out;
 }
@@ -124,15 +128,8 @@ const STROKE = 0.05;
 const rect = (x0, x1, z0, z1) =>
   new THREE.Shape([[x0, z0], [x1, z0], [x1, z1], [x0, z1]].map(([x, z]) => new THREE.Vector2(x, -z)));
 
-// The shape of the strokes around a table of boxes, whose columns meet at `xs`
-// and rows at `zs`.
-function strokes(xs, zs) {
-  const dx = STROKE * WIDEN_X / 2, dz = STROKE * WIDEN_Z / 2;
-  const shape = rect(xs[0] - dx, xs.at(-1) + dx, zs[0] - dz, zs.at(-1) + dz);
-  for (let i = 1; i < xs.length; i++) for (let j = 1; j < zs.length; j++)
-    shape.holes.push(rect(xs[i - 1] + dx, xs[i] - dx, zs[j - 1] + dz, zs[j] - dz));
-  return shape;
-}
+// The thickness of a stroke that runs along z, and of one that runs along x.
+const STROKE_X = STROKE * WIDEN_X, STROKE_Z = STROKE * WIDEN_Z;
 
 const EM = 0.3;        // size of text
 const CHAR = 0.6 * EM; // width of a character in the monospace font
@@ -179,48 +176,80 @@ const collections = {
 const PLATFORM = 0.06; // height of the platform; just enough for its strokes to cover the track of an edge
 const MARGIN = 0.18;   // between what's in a box and its edges
 
-const largest = (meshes, axis) => Math.max(...meshes.map((m) => m.userData.size[axis]));
-
-// Where boxes of these `lengths` start and end when laid end to end, centred on 0.
-function ends(lengths) {
-  const out = [-lengths.reduce((a, b) => a + b) / 2];
+// Where boxes of these `lengths` start and end when laid end to end from `start`.
+function ends(lengths, start) {
+  const out = [start];
   for (const l of lengths) out.push(out.at(-1) + l);
   return out;
 }
+const sum = (xs) => xs.reduce((a, b) => a + b, 0);
 
-// Adds a platform in `color` to `group`, with boxes whose columns meet at `xs`
-// and rows at `zs`. `level` is how many collections the platform is inside, so
-// that inner platforms are drawn over outer ones.
-function addPlatform(group, xs, zs, color, opacity, level) {
+// Adds a platform in `color` to `group`, with `cols` by `rows` boxes. Returns a
+// function that stretches it to fit columns that meet at `xs` and rows that meet
+// at `zs`. `level` is how many collections the platform is inside, so that inner
+// platforms are drawn over outer ones.
+function makePlatform(group, cols, rows, color, opacity, level) {
   const add = (geo, material) => {
-    const mesh = new THREE.Mesh(geo.rotateX(-Math.PI / 2), material);
+    const mesh = new THREE.Mesh(geo, material);
     mesh.receiveShadow = true;
     mesh.userData.base = material.color.clone();
     group.add(mesh);
     return mesh;
   };
-  add(new THREE.ExtrudeGeometry(strokes(xs, zs), { depth: PLATFORM, bevelEnabled: false }), new THREE.MeshLambertMaterial({ color }));
-  for (let c = 0; c < xs.length - 1; c++) for (let r = 0; r < zs.length - 1; r++) {
-    const body = add(new THREE.ShapeGeometry(rect(xs[c], xs[c + 1], zs[r], zs[r + 1])),
-      new THREE.MeshLambertMaterial({ color, transparent: true, opacity: opacity(c, r), depthWrite: false }));
-    body.position.y = PLATFORM - 0.005; // under the strokes
-    body.renderOrder = level + 1; // after regions and edges
-  }
+  const times = (n, f) => Array.from({ length: n }, (_, i) => f(i));
+  const bar = new THREE.BoxGeometry(1, PLATFORM, 1).translate(0, PLATFORM / 2, 0);
+  const ink = new THREE.MeshLambertMaterial({ color });
+  const alongZ = times(cols + 1, () => add(bar, ink)), alongX = times(rows + 1, () => add(bar, ink));
+  const tile = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0, PLATFORM - 0.005, 0); // under the strokes
+  const tiles = times(cols, (c) => times(rows, (r) => {
+    const mesh = add(tile, new THREE.MeshLambertMaterial({ color, transparent: true, opacity: opacity(c, r), depthWrite: false }));
+    mesh.renderOrder = level + 1; // after regions and edges
+    return mesh;
+  }));
+  const stretch = (mesh, x0, x1, z0, z1) => {
+    mesh.position.set((x0 + x1) / 2, 0, (z0 + z1) / 2);
+    mesh.scale.set(Math.max(x1 - x0, 0.001), 1, Math.max(z1 - z0, 0.001));
+  };
+  return (xs, zs) => {
+    const dx = STROKE_X / 2, dz = STROKE_Z / 2;
+    alongZ.forEach((b, c) => stretch(b, xs[c] - dx, xs[c] + dx, zs[0] - dz, zs.at(-1) + dz));
+    alongX.forEach((b, r) => stretch(b, xs[0] - dx, xs.at(-1) + dx, zs[r] - dz, zs[r] + dz));
+    tiles.forEach((col, c) => col.forEach((t, r) => stretch(t, xs[c], xs[c + 1], zs[r], zs[r + 1])));
+  };
 }
 
-// Fills `group` with the collection `m`, and returns its size and the meshes in
-// its boxes.
+// Fills `group` with the collection `m`. Returns the meshes in its boxes, and a
+// function that lays the boxes out and returns the size they come to.
+//
+// What it lays out is `shown`: [columns, rows, entries], with a number for each
+// column and row, from 0 for one that takes no room to 1 for one in full, and
+// the same again for each entry that's a collection. Anything left out is in
+// full. The back left corner goes at `corner`, or where it centres the boxes.
 function makeCollection(group, m, level) {
   const { rows: rowsOf, opacity } = collections[m.shape];
   const rows = rowsOf(m).map((row) => row.map((e) => makeMesh(e, level + 1)));
   const entries = rows.flat();
-  const xs = ends(rows[0].map((_, c) => largest(rows.map((row) => row[c]), 0) + 2 * MARGIN));
-  const zs = ends(rows.map((row) => largest(row, 2) + 2 * MARGIN));
-  addPlatform(group, xs, zs, m.color, opacity, level);
-  rows.forEach((row, r) => row.forEach((e, c) =>
-    e.position.set(xs[c] + MARGIN + e.userData.size[0] / 2, PLATFORM, (zs[r] + zs[r + 1]) / 2)));
+  const stretch = makePlatform(group, rows[0].length, rows.length, m.color, opacity, level);
   group.add(...entries);
-  return { size: [xs.at(-1) - xs[0], PLATFORM + largest(entries, 1), zs.at(-1) - zs[0]], entries };
+  function layOut([cols = [], rs = [], inner = []], corner) {
+    entries.forEach((e, i) => e.userData.layOut?.(inner[i] ?? []));
+    const col = (c) => cols[c] ?? 1, row = (r) => rs[r] ?? 1;
+    // The largest entry along an axis, where each counts for as much as it shows.
+    const largest = (axis, shows) => Math.max(...rows.flatMap((es, r) => es.map((e, c) => shows(c, r) * e.userData.size[axis])));
+    const widths = rows[0].map((_, c) => col(c) * (largest(0, (c2, r) => (c2 === c ? row(r) : 0)) + 2 * MARGIN));
+    const depths = rows.map((_, r) => row(r) * (largest(2, (c, r2) => (r2 === r ? col(c) : 0)) + 2 * MARGIN));
+    const w = sum(widths), d = sum(depths), [x0, z0] = corner ?? [-w / 2, -d / 2];
+    const xs = ends(widths, x0), zs = ends(depths, z0);
+    stretch(xs, zs);
+    rows.forEach((es, r) => es.forEach((e, c) => {
+      const s = col(c) * row(r);
+      e.visible = s > 0.01;
+      e.scale.setScalar(Math.max(s, 0.001));
+      e.position.set(xs[c] + col(c) * MARGIN + s * e.userData.size[0] / 2, PLATFORM, (zs[r] + zs[r + 1]) / 2);
+    }));
+    return group.userData.size = [w, PLATFORM + largest(1, (c, r) => col(c) * row(r)), d];
+  }
+  return { entries, layOut };
 }
 
 // Fills `group` with a table of `m.cells`, rows of colours from back to front,
@@ -248,7 +277,10 @@ function makeRegion(group, { size: [w, , d], color }) {
   const xs = [-w / 2, w / 2], zs = [-d / 2, d / 2];
   const flat = (shape, opacity) => new THREE.Mesh(new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2).translate(0, 0.01, 0),
     new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false }));
-  group.add(flat(rect(...xs, ...zs), 0.22), flat(strokes(xs, zs), 1));
+  const dx = STROKE_X / 2, dz = STROKE_Z / 2;
+  const outline = rect(xs[0] - dx, xs[1] + dx, zs[0] - dz, zs[1] + dz);
+  outline.holes.push(rect(xs[0] + dx, xs[1] - dx, zs[0] + dz, zs[1] - dz));
+  group.add(flat(rect(...xs, ...zs), 0.22), flat(outline, 1));
 }
 
 // Pins the label `el` to a mesh of `size`. A solid shape's is over its middle.
@@ -271,13 +303,17 @@ function placeLabel(el, m, [w, h, d]) {
 
 // A mesh defined by a post: a box, cylinder, extruded SVG, text, grid, region
 // or collection standing on y = 0, with an HTML label if it has one. Its userData
-// holds its `size` and its `labels`, which include those of its entries.
+// holds its `size`, its `labels`, which include those of its entries, and a
+// collection's `layOut` (see makeCollection).
 // `level` is how many collections it's inside.
 function makeMesh(m, level = 0) {
   let mesh, size = m.size, entries = [];
   if (collections[m.shape]) {
     mesh = new THREE.Group();
-    ({ size, entries } = makeCollection(mesh, m, level));
+    const collection = makeCollection(mesh, m, level);
+    entries = collection.entries;
+    mesh.userData.layOut = collection.layOut;
+    size = collection.layOut(m.shown ?? []);
   } else if (m.shape === 'text') {
     mesh = makeText(m.text, cssVar(document.documentElement, m.muted ? '--ink-3' : '--ink'), level);
     size = textSize(m.text);
@@ -400,6 +436,7 @@ export function buildWorld(scene, spec, panels, themeEl) {
   const meshes = []; // the ones that stop a click from reaching what's behind them
   const byId = {};
   const loops = spec.loops.map((l) => ({ ...l, t: 0 }));
+  const looped = new Set(loops.flatMap((l) => Object.keys(l.poses)));
 
   for (const m of spec.meshes) {
     const mesh = makeMesh(m);
@@ -409,9 +446,14 @@ export function buildWorld(scene, spec, panels, themeEl) {
     byId[m.id] = mesh;
     const region = m.shape === 'region';
     if (!region) meshes.push(mesh);
-    const rest = { at: m.at, turn: 0, scale: 1 };
+    const rest = { at: m.at, turn: 0, scale: 1, shown: m.shown };
     mesh.userData.rest = mesh.userData.pose = rest;
-    corners[m.id] = meshCorners(rest, mesh.userData.size);
+    // A collection's back left corner stays put, so it grows and shrinks at the
+    // front and right.
+    const { size, layOut } = mesh.userData, corner = [-size[0] / 2, -size[2] / 2];
+    const show = (pose) => layOut?.(pose.shown, corner) ?? size;
+    mesh.userData.cornersIn = (pose) => meshCorners(pose, show(pose), corner);
+    corners[m.id] = mesh.userData.cornersIn(rest);
     growers.push({ object: mesh, step: m.step, grow: 0, apply(g) {
       const { at, turn, scale } = mesh.userData.pose;
       const s = Math.max(scale, 0.001), grown = s * Math.max(g, 0.001);
@@ -419,6 +461,7 @@ export function buildWorld(scene, spec, panels, themeEl) {
       mesh.rotation.y = THREE.MathUtils.degToRad(turn);
       if (region) mesh.scale.set(grown, s, grown); // flat, so it spreads out from its centre
       else mesh.scale.set(s, grown, s);
+      if (looped.has(m.id)) show(mesh.userData.pose);
       for (const el of mesh.userData.labels) el.classList.toggle('is-on', g > 0.9 && scale > 0.5);
     } });
   }
@@ -435,9 +478,9 @@ export function buildWorld(scene, spec, panels, themeEl) {
 
   for (const l of loops)
     l.corners = Object.fromEntries(Object.entries(l.poses)
-      .map(([id, poses]) => [id, poses.flatMap((p) => meshCorners(p, byId[id].userData.size))]));
+      .map(([id, poses]) => [id, poses.flatMap(byId[id].userData.cornersIn)]));
   // The points to frame for the mesh or panel `id` at `step`, which cover
-  // everywhere that a loop moves it.
+  // everywhere that a loop takes it.
   const cornersAt = (id, step) => loops.find((l) => l.step === step && l.poses[id])?.corners[id] ?? corners[id] ?? [];
 
   const all = [corners, ...loops.map((l) => l.corners)].flatMap((c) => Object.values(c).flat());
@@ -467,7 +510,6 @@ export function buildWorld(scene, spec, panels, themeEl) {
   scene.add(grid);
 
   let t = 0;
-  const looped = new Set(loops.flatMap((l) => Object.keys(l.poses)));
   // Advances animations by `dt` seconds toward `step`. With `still`, everything
   // snaps to its final state, payloads stay hidden and loops don't run.
   function update(step, dt, still) {

@@ -24,9 +24,11 @@ A table of values is drawn like a map turned on its side: the names of its colum
 
 ## Animation
 
-Meshes move in loops of keyframes, each a set of changes to the position, rotation and scale of some meshes. The frames belong to a section and not to each mesh, because an animation that explains something usually involves several meshes. One list of frames reads as a sequence of events and keeps the meshes in step, where a list for each mesh would have to be kept aligned by hand. It also lets a section animate meshes that an earlier one introduced. The cost is that only meshes with ids can be animated, which leaves out the entries of collections.
+Meshes move in loops of keyframes, each a set of changes to the position, rotation, scale and contents of some meshes. The frames belong to a section and not to each mesh, because an animation that explains something usually involves several meshes. One list of frames reads as a sequence of events and keeps the meshes in step, where a list for each mesh would have to be kept aligned by hand. It also lets a section animate meshes that an earlier one introduced. The cost is that only meshes with ids can be animated, so the entries of a collection can only change through the collection.
 
-A loop starts and ends at the scene as the author defined it. That gives every animated mesh a place to appear, to return to when the reader moves on, and to stay with reduced motion. Frames are limited to position, rotation and scale, because these can change on every frame without rebuilding a mesh.
+A loop starts and ends at the scene as the author defined it. That gives every animated mesh a place to appear, to return to when the reader moves on, and to stay with reduced motion. Frames are limited to changes that can be drawn at every moment in between without rebuilding a mesh.
+
+A data structure is defined with everything it will hold during the loop, and each frame lists the fields and rows that are missing. Giving each frame the whole structure would repeat most of the data every time, and the page would have to work out which rows in one frame were the same as those in the next. Fields and rows are named the same way in sequences of maps and in tables, so one operation reads the same in both.
 
 Three.js has its own keyframe system, but it has no easing between individual keyframes, and working out the poses directly takes about as much code as converting to its format.
 

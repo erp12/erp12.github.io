@@ -118,7 +118,7 @@
       (fail! "is a :region, which can't be an entry")
 
       :else
-      (if-let [ks (seq (filter entry [:id :at :details]))]
+      (if-let [ks (seq (filter entry [:id :at :details :hide]))]
         (fail! (str "has " (str/join ", " ks) ", which entries don't take"))
         (resolve-mesh post what (default-size [0.5 0.3 0.5] entry))))))
 
@@ -133,7 +133,7 @@
                   "{:shape :cylinder :size [0.4 0.2 0.4]}, or false for none")))
     (when (and payload (= :region (:shape payload)))
       (fail! "has a :region as its :payload, which payloads can't be"))
-    (when-let [ks (and payload (seq (filter payload [:id :at :details])))]
+    (when-let [ks (and payload (seq (filter payload [:id :at :details :hide])))]
       (fail! (str "has a :payload with " (str/join ", " ks) ", which payloads don't take")))
     (when-not (and (number? speed) (pos? speed))
       (fail! (str "has :speed " (pr-str speed) ", but :speed is a positive number")))
@@ -143,22 +143,61 @@
                       (resolve-mesh post (str "the payload of " what)
                                     (default-size [0.3 0.3 0.3] (merge {:color color} payload)))))))
 
+(defn- fields
+  "The names of a resolved mesh's fields, as they print: the keys of a :map or
+  of the maps in a :seq, or the columns of a :table."
+  [{:keys [shape entries columns]}]
+  (case shape
+    :seq   (distinct (mapcat fields (filter #(= :map (:shape %)) entries)))
+    :map   (keep (comp :text first) entries)
+    :table (map (comp pr-str :text) columns)
+    nil))
+
+(defn- shown
+  "Which parts of a resolved mesh show when it hides those in `hide`, a vector of
+  fields and of positions in a :seq or :table. Returns [columns rows entries],
+  with a 1 or 0 for each column and row of boxes that the mesh is drawn as, and
+  the same again for each entry of a :seq. A mesh without boxes gives []. Calls
+  `fail!` with the problem if `hide` isn't valid."
+  [fail! {:keys [shape entries columns rows] :as mesh} hide]
+  (let [positions (range (count (case shape :seq entries :table rows nil)))
+        parts     (concat positions (fields mesh))
+        hidden    (when (sequential? hide)
+                    (set (map #(if (and (int? %) (not= :map shape)) % (pr-str %)) hide)))
+        show      #(if (contains? hidden %) 0 1)
+        pairs     (fn [{:keys [entries]}] [[1 1] (for [[k] entries] (show (:text k))) []])]
+    (cond
+      (nil? hide) nil
+      (not (fitted shape))
+      (fail! (str "has :hide, which only " (str/join ", " (sort fitted)) " meshes take"))
+      (not (and hidden (every? (set parts) hidden)))
+      (fail! (str "has :hide " (pr-str hide) ", but :hide is a vector of any of " (str/join ", " parts))))
+    (case shape
+      :seq   [(map show positions) [1] (for [e entries] (if (= :map (:shape e)) (pairs e) []))]
+      :map   (pairs mesh)
+      :table [(for [c columns] (show (pr-str (:text c)))) (cons 1 (map show positions)) []]
+      [])))
+
 (def ^:private patch-keys
   "What a frame can change about a mesh: a check for each value, and what it
   should be."
   {:at    [#(and (vector? %) (= 2 (count %)) (every? number? %)) "[x z]"]
    :turn  [number? "a number of degrees"]
-   :scale [#(and (number? %) (not (neg? %))) "a number that isn't negative"]})
+   :scale [#(and (number? %) (not (neg? %))) "a number that isn't negative"]
+   :hide  [sequential? "a vector of fields and positions"]})
 
 (defn- resolve-loop
   "Checks the :frames of a scene fence and turns them into
   {:beat :ease :poses {id [pose …]}}. Each mesh they patch has a pose for the
-  scene as written and one for each frame, with all of :at, :turn and :scale.
-  `meshes` and `edges` are those defined so far."
+  scene as written and one for each frame, with all of :at, :turn, :scale and
+  :shown. `meshes` and `edges` are those defined so far, with the meshes resolved."
   [{:keys [path]} meshes edges {:keys [frames beat ease] :or {beat 1 ease :smooth}}]
   (let [fail!   #(throw (ex-info (str path ": " %) {:frames frames}))
         by-id   (into {} (map (juxt :id identity)) meshes)
-        joined? (into #{} (mapcat (juxt :from :to)) edges)]
+        joined? (into #{} (mapcat (juxt :from :to)) edges)
+        change  (fn [id {:keys [hide] :as patch}]
+                  (cond-> (dissoc patch :hide)
+                    hide (assoc :shown (shown #(fail! (str "in a frame, " id " " %)) (by-id id) hide))))]
     (when-not (and (vector? frames) (seq frames)
                    (every? #(and (map? %) (every? map? (vals %))) frames))
       (fail! (str ":frames is a vector of maps from mesh ids to what changes, such as [{:client {:at [3 0]}}], not "
@@ -174,12 +213,14 @@
         (cond (nil? valid?)    (fail! (str "a frame changes " k " of " id ", but frames only change "
                                            (str/join ", " (sort (keys patch-keys)))))
               (not (valid? v)) (fail! (str "a frame gives " id " " k " " (pr-str v) ", but " k " is " expected))))
-      (when (and (:at patch) (joined? id))
-        (fail! (str "a frame changes :at of " id ", but a mesh with edges can't move, because its edges stay in place"))))
+      (when-let [k (and (joined? id) (some #{:at :hide} (keys patch)))]
+        (fail! (str "a frame changes " k " of " id ", but it has edges, which would stay in place"))))
     {:beat  beat
      :ease  ease
      :poses (into {} (for [id (distinct (mapcat keys frames))]
-                       [id (reductions merge {:at (:at (by-id id)) :turn 0 :scale 1} (map id frames))]))}))
+                       [id (vec (reductions merge
+                                            (merge {:turn 0 :scale 1} (select-keys (by-id id) [:at :shown]))
+                                            (map #(change id (id %)) frames)))]))}))
 
 (defn world
   "The post's scene from its `sections` (see blog.markdown/sections): the
@@ -211,6 +252,11 @@
                                        :else               (assoc d id step)))
                                (:defined w) (concat meshes panels))
                mesh? (into (set (map :id (:meshes w))) (map :id meshes))
+               meshes (mapv #(let [what (str "scene mesh " (:id %))
+                                   mesh (resolve-mesh post what (assoc % :step step))]
+                               (assoc mesh :shown (shown (fn [problem] (fail! (str what " " problem) {:mesh mesh}))
+                                                         mesh (:hide mesh))))
+                            meshes)
                loops (mapv #(resolve-loop post (concat (:meshes w) meshes) (concat (:edges w) edges) %)
                            (filter :frames scene))]
            (doseq [{:keys [from to]} edges, id [from to] :when (not (mesh? id))]
@@ -222,7 +268,7 @@
            (-> w
                (assoc :defined defined)
                (update :loops into (map #(assoc % :step step)) loops)
-               (update :meshes into (map #(resolve-mesh post (str "scene mesh " (:id %)) (assoc % :step step))) meshes)
+               (update :meshes into meshes)
                (update :edges into (map #(resolve-edge post (assoc % :step step))) edges)
                (update :panels into (map #(assoc % :step step)) panels)))))
      {:meshes [] :edges [] :loops [] :panels [] :defined {}}
@@ -241,7 +287,7 @@
 
 (defn- world-data [{:keys [meshes edges loops panels]}]
   {:meshes (for [{:keys [id at step] :as mesh} meshes]
-             (assoc (mesh-data mesh) :id (name id) :at at :step step :details (details? mesh)))
+             (assoc (mesh-data mesh) :id (name id) :at at :step step :shown (:shown mesh) :details (details? mesh)))
    :edges  (for [{:keys [from to step lane payload speed] :as e} edges]
              {:from (name from) :to (name to) :step step :lane (or lane 0) :color (color (:color e))
               :payload (some-> payload mesh-data) :speed speed})
