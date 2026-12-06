@@ -262,13 +262,13 @@ A mesh can hold other meshes. `:shape :seq` draws its `:entries` in a row of box
 ```
 
 ```clojure :scene
-{:meshes [{:id :queue :label "Queue" :shape :region :label-side :front :at [1 19] :size [2.4 2.4] :color :green}
-          {:id :task :at [1 19] :size [0.8 0.8 0.8] :color :orange}
-          {:id :worker :label "Worker" :at [6 19] :size [1.6 1.2 1.6] :color :blue
+{:meshes [{:id :queue :label "Queue" :shape :region :label-side :front :at [1 22] :size [2.4 2.4] :color :green}
+          {:id :task :at [1 22] :size [0.8 0.8 0.8] :color :orange}
+          {:id :worker :label "Worker" :at [6 22] :size [1.6 1.2 1.6] :color :blue
            :details "Takes a task from the queue, runs it and waits for the next one."}]
- :frames [{:task {:at [4.4 19]}}
+ :frames [{:task {:at [4.4 22]}}
           {:task {:scale 0} :worker {:scale 1.2}}
-          {:task {:at [1 19]} :worker {:turn 90}}
+          {:task {:at [1 22]} :worker {:turn 90}}
           {:worker {:scale 1}}]
  :beat 0.8}
 ```
@@ -278,13 +278,13 @@ A mesh can hold other meshes. `:shape :seq` draws its `:entries` in a row of box
 `:frames` animates the scene while the reader is in its section. Each frame maps the ids of meshes to what changes: `:at` moves a mesh, `:turn` rotates it by degrees and `:scale` resizes it. Anything a frame leaves out stays as it was in the frame before, and an empty frame is a pause. After the last frame, everything returns to where it started and the loop repeats. `:beat` is how many seconds each frame takes:
 
 ```clojure
-{:meshes [{:id :task :at [1 19]
+{:meshes [{:id :task :at [1 22]
            :size [0.8 0.8 0.8] :color :orange}
-          {:id :worker :label "Worker" :at [6 19]
+          {:id :worker :label "Worker" :at [6 22]
            :size [1.6 1.2 1.6] :color :blue}]
- :frames [{:task {:at [4.4 19]}}
+ :frames [{:task {:at [4.4 22]}}
           {:task {:scale 0} :worker {:scale 1.2}}
-          {:task {:at [1 19]} :worker {:turn 90}}
+          {:task {:at [1 22]} :worker {:turn 90}}
           {:worker {:scale 1}}]
  :beat 0.8}
 ```
