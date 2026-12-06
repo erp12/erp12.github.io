@@ -1,10 +1,7 @@
 (ns blog.dev
-  "Local dev server and file watcher.
-
-  The watcher polls modification times (no extra dependency) and rebuilds in
-  a fresh `bb build --drafts` process, so edits to src/*.clj take effect
-  without restarting anything. Pages served by the dev server reload
-  themselves after each successful rebuild."
+  "The local dev server: serves public/, rebuilds in a fresh `bb build
+  --drafts` process whenever a source file changes, and reloads open pages
+  after each successful rebuild."
   (:require [babashka.fs :as fs]
             [babashka.process :as p]
             [clojure.string :as str]
@@ -85,15 +82,15 @@
           [(str f) (fs/file-time->millis (fs/last-modified-time f))])))
 
 (defn- rebuild!
-  "Runs `bb build`; true if it succeeded."
-  [drafts?]
-  (zero? (:exit (apply p/shell {:continue true} (cond-> ["bb" "build"] drafts? (conj "--drafts"))))))
+  "Runs `bb build --drafts`; true if it succeeded."
+  []
+  (zero? (:exit (p/shell {:continue true} "bb" "build" "--drafts"))))
 
-(defn watch!
+(defn- watch!
   "Builds once, then rebuilds whenever a watched file changes, calling
   `on-rebuild` after each successful rebuild. Blocks."
-  [{:keys [drafts? on-rebuild] :or {on-rebuild (fn [])}}]
-  (rebuild! drafts?)
+  [on-rebuild]
+  (rebuild!)
   (println "Watching" (str/join ", " watched) "for changes…")
   (loop [before (snapshot)]
     (Thread/sleep 400)
@@ -101,7 +98,7 @@
       (when (not= before now)
         (let [changed (->> (keys (merge before now)) (filter #(not= (before %) (now %))) sort)]
           (println "\nChanged:" (str/join ", " (take 5 changed)) (if (> (count changed) 5) "…" ""))
-          (when (rebuild! drafts?) (on-rebuild))))
+          (when (rebuild!) (on-rebuild))))
       (recur now))))
 
 (defn serve!
@@ -110,4 +107,4 @@
   [{:keys [port] :or {port 8080}}]
   (http/run-server (handler "public") {:port port})
   (println (str "Serving public/ at http://localhost:" port "/"))
-  (watch! {:drafts? true :on-rebuild notify-reload!}))
+  (watch! notify-reload!))

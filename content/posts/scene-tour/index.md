@@ -1,14 +1,13 @@
 {:title   "Following a query through Spark Connect"
  :date    "2026-12-05"
- :summary "A scene post: one 3D scene behind the whole post, with the camera moving to each part as you read."
+ :summary "One 3D scene behind the whole post, with the camera moving to each part as you read."
  :tags    ["clark" "meta"]
- :layout  :scene
  :draft   true}
 
-This post is an experiment in a different shape of post. Instead of diagrams between paragraphs, one scene sits behind the whole post. As you scroll, the camera moves to the part of the scene the text is talking about, and the code lives in the scene too. Click any block for details. The Clark calls are placeholders.
+Every post on this blog is told over one 3D scene. As you scroll, the camera moves to the part of the scene the text is talking about, and the code lives in the scene too. Click any block for details, or press **Present** to step through it like a talk. The Clark calls are placeholders.
 
-```component
-[:scene/shot {:focus [:client :query] :text :left :step 0}]
+```shot
+{:focus [:client :query] :text :left :step 0}
 ```
 
 ## You write a query
@@ -25,16 +24,16 @@ Everything starts in the REPL. You describe the query as a chain of transformati
     (clark/show 5))
 ```
 
-```component
-[:scene/shot {:focus [:client :server] :text :right :step 1}]
+```shot
+{:focus [:client :server] :text :right :step 1}
 ```
 
 ## The plan travels
 
 When you ask for results, Clark turns the recorded chain into an **unresolved logical plan**. It's a protobuf message describing the query, not code. The client sends it to the Spark Connect server over gRPC, so the client never needs a JVM on the cluster.
 
-```component
-[:scene/shot {:focus [:server :plan] :text :left :step 2}]
+```shot
+{:focus [:server :plan] :text :left :step 2}
 ```
 
 ## Catalyst plans it
@@ -51,16 +50,16 @@ HashAggregate(keys=[country], functions=[count(name)])
             PushedFilters: [GreaterThan(population,1000000)]
 ```
 
-```component
-[:scene/shot {:focus [:server :e1 :e2 :e3 :store] :text :bottom :step 3}]
+```shot
+{:focus [:server :e1 :e2 :e3 :store] :text :bottom :step 3}
 ```
 
 ## Executors fan out
 
 The driver splits the work into tasks. Each executor reads only the Parquet files for its partitions, filters and partially counts them, then shuffles the partial counts so each country ends up on one executor.
 
-```component
-[:scene/shot {:focus [:client :result] :text :right :step 4}]
+```shot
+{:focus [:client :result] :text :right :step 4}
 ```
 
 ## Results stream back
@@ -79,8 +78,8 @@ The final counts come back to the client as Apache Arrow record batches, streame
 +-------------+------+
 ```
 
-```component
-[:scene/shot {:focus [] :text :left}]
+```shot
+{:focus [] :text :left}
 ```
 
 ## The whole trip

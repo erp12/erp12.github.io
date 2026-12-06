@@ -11,8 +11,7 @@
  :domain      nil
 
  ;; Front-end assets loaded from CDNs. Pin exact versions.
- :datastar-url "https://cdn.jsdelivr.net/gh/starfederation/datastar@1.0.5/bundles/datastar.js"
- ;; Three.js package root, for isometric diagrams (mapped to `three` and `three/addons/`).
+ ;; Three.js package root, for the 3D scene behind each post (mapped to `three` and `three/addons/`).
  :three-url    "https://cdn.jsdelivr.net/npm/three@0.187.0/"
  :fonts-url    "https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT@0,9..144,300..900,0..100;1,9..144,300..900,0..100&family=Newsreader:ital,opsz,wght@0,6..72,300..700;1,6..72,300..700&family=JetBrains+Mono:ital,wght@0,400..700;1,400..700&display=swap"
 

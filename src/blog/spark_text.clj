@@ -1,16 +1,6 @@
 (ns blog.spark-text
-  "Recognizes Spark's text formats in captured stdout or hand-written output,
-  so they can be rendered as HTML instead of monospace dumps:
-
-    +---+-----+        root                      == Physical Plan ==
-    | id| name|         |-- id: long (nullable…   *(1) Project [id#0L]
-    +---+-----+         |-- name: string …        +- *(1) Range (0, 3, …)
-
-  `segments` splits text into a vector of
-    {:kind :text      :text …}
-    {:kind :dataframe :columns […] :rows [[…]] :raw … :note …}
-    {:kind :schema    :fields [{:name :type :nullable :fields […]}] :raw …}
-    {:kind :plan      :text …}"
+  "Finds Spark's show() tables, printSchema() trees and explain() plans in
+  text output, so they can be rendered as HTML."
   (:require [clojure.string :as str]))
 
 (def ^:private border-re #"^\+[-+]+\+\s*$")
@@ -66,7 +56,11 @@
      :raw    (str/join "\n" lines)}))
 
 (defn segments
-  "Splits `text` into recognized Spark outputs and plain text."
+  "Splits `text` into recognised Spark outputs and plain text:
+    {:kind :text      :text …}
+    {:kind :dataframe :columns […] :rows [[…]] :raw … :note …}
+    {:kind :schema    :fields [{:name :type :nullable :fields […]}] :raw …}
+    {:kind :plan      :text …}"
   [text]
   (let [lines (str/split-lines (or text ""))
         flush (fn [acc buf]

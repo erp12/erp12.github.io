@@ -1,10 +1,5 @@
 (ns blog.feeds
-  "Atom feed and sitemap.
-
-  Written with a tiny Hiccup-style XML emitter instead of clojure.data.xml:
-  data.xml treats a literal :xmlns attribute as a namespaced attribute
-  (emitting xmlns:a=…), which leaves every element outside the Atom namespace
-  and breaks feed readers."
+  "The Atom feed and the sitemap."
   (:require [blog.layouts :as layouts]
             [clojure.string :as str]))
 
@@ -13,6 +8,8 @@
       (str/replace "&" "&amp;") (str/replace "<" "&lt;")
       (str/replace ">" "&gt;") (str/replace "\"" "&quot;")))
 
+;; A tiny emitter rather than clojure.data.xml, which writes a literal :xmlns
+;; attribute as xmlns:a=…, leaving every element outside the Atom namespace.
 (defn- emit
   "[:tag {attrs} & children] → XML string. Seqs are spliced; nil is skipped."
   [node]

@@ -1,11 +1,12 @@
-// Scene posts (blog.scene): one isometric scene behind the whole post. Each
-// <section> carries a shot; when a section reaches the reading line the camera
-// eases to frame the shot's focus in the part of the screen the text leaves
-// free, and the scene advances to the shot's step.
+// The post page: one isometric scene behind the whole post. Each <section>
+// carries a shot; when a section reaches the reading line the camera eases to
+// frame the shot's focus in the part of the screen the text leaves free, and
+// the scene advances to the shot's step. Present mode shows one section at a
+// time, stepped with the keyboard, for giving the post as a talk.
 import * as THREE from 'three';
 import { CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
-import { CSS3DRenderer, CSS3DObject } from 'three/addons/renderers/CSS3DRenderer.js';
-import { ISO, blockCorners, buildWorld, cssVar, makeRenderer, wirePicking } from './iso-world.js';
+import { CSS3DRenderer } from 'three/addons/renderers/CSS3DRenderer.js';
+import { ISO, buildWorld, wirePicking } from './world.js';
 
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const narrow = matchMedia('(max-width: 52rem)');
@@ -23,7 +24,10 @@ const shots = sections.map((s) => JSON.parse(s.dataset.shot));
 // in front of a panel hide it and a panel in front of a block hides the block.
 const panelLayer = new CSS3DRenderer();
 panelLayer.domElement.className = 'c-scene__panels';
-const renderer = makeRenderer();
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); // throws without WebGL, leaving the plain post
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.domElement.className = 'c-scene__canvas';
 const labels = new CSS2DRenderer();
 labels.domElement.className = 'c-scene__labels';
@@ -36,9 +40,7 @@ const camera = new THREE.OrthographicCamera();
 document.documentElement.classList.add('is-scene-ready');
 
 // Panels: move each `:panel` code block out of the text and into the scene.
-const panels = {};
-const panelHolders = [];
-const slabColor = cssVar(root, '--code-bg');
+const panels = [];
 for (const [id, p] of Object.entries(spec.panels)) {
   const el = root.querySelector(`.c-scene-panel[data-panel="${CSS.escape(id)}"]`);
   if (!el) { console.warn(`scene.edn has panel ${id}, but no code block is tagged :panel ${id}`); continue; }
@@ -47,47 +49,11 @@ for (const [id, p] of Object.entries(spec.panels)) {
   copy.classList.add('is-screen-reader-copy');
   el.before(copy);
   el.classList.add('is-in-scene');
-  stage.append(el); // measure at its in-scene width before CSS3D takes it over
-  const scale = p.width / el.offsetWidth;
-  const height = el.offsetHeight * scale;
-
-  const holder = new THREE.Group();
-  holder.position.fromArray(p.at);
-  if (p.tilt === 'flat') holder.rotation.x = -Math.PI / 2;
-  else if (p.tilt === 'upright') holder.lookAt(holder.position.clone().add(new THREE.Vector3(1, 0, 1)));
-  else holder.lookAt(holder.position.clone().add(ISO));
-  scene.add(holder);
-
-  const html = new CSS3DObject(el);
-  html.scale.setScalar(scale);
-  holder.add(html);
-  const hole = new THREE.Mesh(new THREE.PlaneGeometry(p.width, height),
-    new THREE.MeshBasicMaterial({ color: 0x000000, opacity: 0, blending: THREE.NoBlending }));
-  holder.add(hole);
-  const slab = new THREE.Mesh(new THREE.BoxGeometry(p.width + 0.16, height + 0.16, 0.12),
-    new THREE.MeshLambertMaterial({ color: slabColor }));
-  slab.position.z = -0.07;
-  slab.castShadow = true;
-  holder.add(slab);
-
-  holder.updateMatrixWorld(true);
-  panels[id] = [[-1, -1], [1, -1], [1, 1], [-1, 1]]
-    .map(([sx, sy]) => new THREE.Vector3(sx * p.width / 2, sy * height / 2, 0).applyMatrix4(holder.matrixWorld));
-  panelHolders.push({ holder, step: p.step, grow: 0 });
+  stage.append(el); // at its in-scene size, ready to be measured
+  panels.push({ id, el, ...p });
 }
 
-// Panels pop in at their step, the way blocks rise out of the ground.
-function updatePanels(step, dt, still) {
-  for (const p of panelHolders) {
-    const want = p.step <= step ? 1 : 0;
-    p.grow = still ? want : p.grow + (want - p.grow) * Math.min(1, Math.max(dt, 0) * 8);
-    p.holder.visible = p.grow > 0.01;
-    p.holder.scale.setScalar(Math.max(p.grow, 0.001));
-  }
-}
-
-const world = buildWorld(scene, spec, root, Object.values(panels).flat());
-const nodeSpecs = Object.fromEntries(spec.nodes.map((n) => [n.id, n]));
+const world = buildWorld(scene, spec, panels, root);
 wirePicking(world, renderer.domElement, camera, root, (on) => stage.classList.toggle('is-pointing', on));
 
 // The camera keeps the isometric orientation; a shot only slides it within its
@@ -114,8 +80,8 @@ function freeRegion(text, w, h) {
 }
 
 function framing(shot) {
-  const pts = shot.focus.flatMap((id) => panels[id] ?? (nodeSpecs[id] ? blockCorners(nodeSpecs[id]) : []));
-  const coords = (pts.length ? pts : world.corners).map((p) => {
+  const pts = shot.focus.flatMap((id) => world.corners[id] ?? []);
+  const coords = (pts.length ? pts : world.all).map((p) => {
     const d = p.clone().sub(base);
     return [d.dot(right), d.dot(up)];
   });
@@ -178,7 +144,7 @@ addEventListener('scroll', () => {
   requestAnimationFrame(() => { scrollQueued = false; fromScroll(); });
 }, { passive: true });
 
-// Presenting: one section at a time, stepped with the keyboard, for talks.
+// Presenting: one section at a time, stepped with the keyboard, for giving the post as a talk.
 const presentButton = root.querySelector('.c-scene__present');
 // The URL follows the section while presenting (#present/3), so a reload or a
 // shared link opens at the same place.
@@ -233,9 +199,7 @@ renderer.setAnimationLoop((now) => {
   timer.update(now);
   stepMove(now);
   applyView();
-  const dt = timer.getDelta();
-  world.update(shots[current].step, dt, reducedMotion.matches);
-  updatePanels(shots[current].step, Math.min(dt, 0.1), reducedMotion.matches);
+  world.update(shots[current].step, timer.getDelta(), reducedMotion.matches);
   panelLayer.render(scene, camera);
   renderer.render(scene, camera);
   labels.render(scene, camera);

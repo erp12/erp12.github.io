@@ -1,14 +1,7 @@
 (ns blog.highlight
-  "Build-time syntax highlighting with a small regex tokenizer.
-
-  Why not Pygments/Chroma/Shiki? Each needs another runtime or binary in CI
-  (Python, Go, or Node). This blog shows Clojure, Python and shell, which are
-  easy to tokenize, and a highlighter we own can't break on fragments or
-  pseudo-code: anything it doesn't recognize passes through as plain text.
-  To add a language, add a rule vector and an entry in `languages`.
-
-  Output is Hiccup: [:span {:class \"tok-…\"} text] for each token. Colours come
-  from the --syntax-* CSS variables in styles/site.css."
+  "Build-time syntax highlighting for Clojure, Python and shell. Anything it
+  doesn't recognise passes through as plain text. Colours come from the
+  --syntax-* CSS variables in styles/site.css."
   (:require [clojure.string :as str]))
 
 ;; A rule is [token-type regex]. Regexes are anchored at the current position;
@@ -68,22 +61,6 @@
    [:operator #"^[|&;<>()]+"]
    [:text     #"^[\s\S]"]])
 
-(def ^:private sql-rules
-  [[:comment  #"^--[^\n]*"]
-   [:string   #"^'(?:''|[^'])*'?"]
-   [:number   #"^\d+(?:\.\d+)?"]
-   [:symbol   #"^[A-Za-z_][\w$]*"]
-   [:ws       #"^\s+"]
-   [:punct    #"^[()]"]
-   [:operator #"^[-+*/%=<>!,.;]+"]
-   [:text     #"^[\s\S]"]])
-
-(def ^:private sql-keywords
-  #{"select" "from" "where" "group" "by" "order" "having" "limit" "join" "left" "right"
-    "inner" "outer" "full" "on" "as" "and" "or" "not" "in" "is" "null" "with" "union"
-    "all" "distinct" "case" "when" "then" "else" "end" "insert" "into" "values" "update"
-    "set" "delete" "create" "table" "view" "asc" "desc" "over" "partition" "between" "like"})
-
 (defn tokenize
   "Splits `s` into [[type text] ...] using `rules`. Concatenating the texts
   always gives back `s`."
@@ -135,22 +112,15 @@
                     type)]
         (recur more (if (= type :ws) prev text) (conj acc [type' text]))))))
 
-(defn- classify-sql [tokens]
-  (mapv (fn [[type text]]
-          [(if (and (= type :symbol) (sql-keywords (str/lower-case text))) :special type) text])
-        tokens))
-
 (def languages
   {"clojure" [clojure-rules classify-clojure]
    "python"  [python-rules classify-python]
-   "shell"   [shell-rules identity]
-   "sql"     [sql-rules classify-sql]})
+   "shell"   [shell-rules identity]})
 
 (def ^:private aliases
   {"clj" "clojure" "cljs" "clojure" "cljc" "clojure" "edn" "clojure" "bb" "clojure"
    "py" "python" "pyspark" "python"
-   "sh" "shell" "bash" "shell" "zsh" "shell" "console" "shell"
-   "sparksql" "sql"})
+   "sh" "shell" "bash" "shell" "zsh" "shell" "console" "shell"})
 
 (defn canonical-lang [lang]
   (when lang
