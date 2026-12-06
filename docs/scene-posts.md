@@ -10,6 +10,8 @@ Diagrams between paragraphs make the reader switch between reading and looking. 
 
 Because the scene is the post's only diagram, the blog has one way to draw a diagram, and talks are not a separate kind of document.
 
+The scene is defined in the post's Markdown, in the section where each element first appears, and each section is one step. Elements sit next to the text that introduces them, and adding, removing or reordering sections needs no renumbering. A separate scene file gave a single view of the whole layout, but made authors keep two files in step and number every step by hand. Scenes only grow: an element can't be removed later in the post, and a shot can't return to an earlier step.
+
 ## Rendering
 
 The scene uses plain [Three.js](https://threejs.org) and its bundled addons, loaded as ES modules from a pinned CDN through an import map, so the site needs no JavaScript build. React Three Fiber would bring React and a bundler for features that take a few dozen lines here. Build-time isometric SVG works without JavaScript but has no lighting, shadows or depth sorting worth having. Icon-based isometric editors such as Isoflow draw flat sprites and are built around their editor rather than embedding.

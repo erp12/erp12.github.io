@@ -35,16 +35,18 @@
        " #_#_:clark-version {:local/root \"../clark\"}\n"
        " :draft   true}\n\n"
        "Text before the first shot opens the post, over the whole scene.\n\n"
-       "```shot\n{:focus [:client] :text :left}\n```\n\n"
+       "```scene\n"
+       "{:nodes [{:id :client :label \"Client\" :at [0 0] :size [2 1 2] :color :blue\n"
+       "          :details \"Markdown shown when the block is clicked.\"}]}\n"
+       "```\n\n"
+       "```shot\n{:focus [:client :server] :text :left}\n```\n\n"
        "## First section\n\n"
+       "Scene elements appear in the section that defines them.\n\n"
+       "```scene\n"
+       "{:nodes [{:id :server :label \"Server\" :at [6 0] :size [2 2 2] :color :orange}]\n"
+       " :edges [{:from :client :to :server :color :blue}]}\n"
+       "```\n\n"
        "Code fences tagged `clojure :run` are run by `bb examples " slug "`.\n"))
-
-(def ^:private scene-template
-  (str "{:nodes [{:id :client :label \"Client\" :at [0 0] :size [2 1 2] :color :blue\n"
-       "          :details \"Markdown shown when the block is clicked.\"}\n"
-       "         {:id :server :label \"Server\" :at [6 0] :size [2 2 2] :color :orange :step 1}]\n"
-       " :edges [{:from :client :to :server :step 1 :color :blue}]\n"
-       " :panels {}}\n"))
 
 (defn new-post [[slug]]
   (let [dir (fs/path content/posts-dir (str slug))]
@@ -54,8 +56,7 @@
       (fs/exists? dir) (fail! (str dir " already exists"))
       :else (do (fs/create-dirs dir)
                 (spit (fs/file dir "index.md") (post-template slug))
-                (spit (fs/file dir "scene.edn") scene-template)
-                (println "Created" (str dir) "with index.md and scene.edn")))))
+                (println "Created" (str dir "/index.md"))))))
 
 (defn tailwind-install []
   (println (tailwind/install! (:tailwind-version (build/site-config)))))

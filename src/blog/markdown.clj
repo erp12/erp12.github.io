@@ -117,6 +117,7 @@
     (case lang
       "output" (manual-output node)
       "shot"   (do (warn! "A ```shot fence only works at the top level of a post, not inside a list or quote.") nil)
+      "scene"  (do (warn! "A ```scene fence only works at the top level of a post, not inside a list or quote.") nil)
       [:div {:class "c-code not-prose"}
        [:div {:class "c-code__header"}
         [:span {:class "c-code__lang"} (or (:title opts) lang)]
@@ -219,18 +220,49 @@
   [markdown]
   (->hiccup (:content (preprocess markdown))))
 
-(defn- shot-node? [node]
-  (and (code-node? node) (= "shot" (get-in node [::info :lang]))))
+(defn- fence? [lang node]
+  (and (code-node? node) (= lang (get-in node [::info :lang]))))
+
+(defn- post-path [] (get-in *env* [:post :path] "Markdown"))
+
+(defn- read-scene
+  "The map in a ```scene fence."
+  [node]
+  (let [v (try (edn/read-string (::source node))
+               (catch Exception e
+                 (throw (ex-info (str "Can't read a ```scene fence in " (post-path) ": " (ex-message e))
+                                 {:source (::source node)} e))))]
+    (when-not (and (map? v) (every? #{:nodes :edges} (keys v)))
+      (throw (ex-info (str "A ```scene fence in " (post-path) " must hold a map of :nodes and :edges. "
+                           "Panels are placed with options on their own code fences.")
+                      {:source (::source node)})))
+    v))
+
+(defn- panels
+  "The panel code blocks among `nodes`, as {:id … :at … :width … :tilt …}."
+  [nodes]
+  (for [node (tree-seq map? #(concat (:content %) (:items %)) {:content nodes})
+        :let [{:keys [panel] :as opts} (get-in node [::info :opts])]
+        :when (and (code-node? node) panel)]
+    (if (true? panel)
+      (throw (ex-info (str "A code fence in " (post-path) " has `:panel` without an id. Write the id without "
+                           "a colon, as in `:panel query`: `" (:info node) "`")
+                      {:info (:info node)}))
+      (assoc (select-keys opts [:at :width :tilt :step]) :id (keyword (str panel))))))
 
 (defn sections
   "Splits a post at its top-level ```shot fences. Returns
-  [{:shot opts-or-nil :content hiccup} …]; the first section holds whatever
-  comes before the first shot."
+  [{:shot opts-or-nil :scene [map …] :panels [panel …] :content hiccup} …],
+  where :scene holds the section's ```scene fences and :panels its code
+  blocks tagged :panel. The first section holds whatever comes before the
+  first shot."
   [markdown]
   (->> (:content (preprocess markdown))
        (reduce (fn [acc node]
-                 (if (shot-node? node)
-                   (conj acc {:shot (edn/read-string (::source node)) :nodes []})
-                   (update-in acc [(dec (count acc)) :nodes] conj node)))
-               [{:shot nil :nodes []}])
-       (mapv (fn [{:keys [shot nodes]}] {:shot shot :content (->hiccup nodes)}))))
+                 (cond
+                   (fence? "shot" node)  (conj acc {:shot (edn/read-string (::source node)) :scene [] :nodes []})
+                   (fence? "scene" node) (update-in acc [(dec (count acc)) :scene] conj (read-scene node))
+                   :else                 (update-in acc [(dec (count acc)) :nodes] conj node)))
+               [{:shot nil :scene [] :nodes []}])
+       (mapv (fn [{:keys [shot scene nodes]}]
+               {:shot shot :scene scene :panels (vec (panels nodes)) :content (->hiccup nodes)}))))

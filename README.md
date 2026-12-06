@@ -19,7 +19,7 @@ To see what's installed and what's missing (including the optional `bb examples`
 |---|---|
 | `bb build` | Build into `public/`. Add `--drafts` to include drafts. |
 | `bb serve [--port N]` | Dev server with clean URLs. Rebuilds when `content/`, `src/`, `styles/`, `static/` or `site.edn` changes, and reloads open pages. |
-| `bb new-post <slug>` | Create `content/posts/<slug>/` with a draft `index.md` and a starter `scene.edn`. |
+| `bb new-post <slug>` | Create `content/posts/<slug>/` with a draft `index.md`. |
 | `bb examples <slug>…` | Run a post's `clojure :run` blocks on the JVM and write `outputs.edn`. |
 | `bb examples --check [--latest] [<slug>…]` | Re-run blocks and report which posts would now produce different output. Writes nothing. |
 | `bb tailwind-install` | Download the pinned Tailwind binary (CI uses this). |
@@ -28,8 +28,7 @@ To see what's installed and what's missing (including the optional `bb examples`
 
 Each post is a directory, `content/posts/<slug>/`, which becomes `/posts/<slug>/`. It contains:
 
-- `index.md`: EDN front matter, then Markdown split into sections by `shot` fences.
-- `scene.edn`: the 3D scene behind the post.
+- `index.md`: EDN front matter, then Markdown split into sections by `shot` fences, with the 3D scene defined in `scene` fences along the way.
 - `outputs.edn`: captured example output, written by `bb examples`. Commit it.
 - Any other files (images, downloads), copied next to the page as they are.
 
@@ -46,39 +45,46 @@ Each post is a directory, `content/posts/<slug>/`, which becomes `/posts/<slug>/
  :image         "/posts/reading-parquet/card.png"}      ; optional og:image
 ```
 
-### The scene
-
-`scene.edn` holds blocks (`:nodes`), the flows between them (`:edges`) and code panels (`:panels`). Positions are grid units on the ground.
-
-```clojure
-{:nodes  [{:id :client :label "Clojure client" :at [0 0] :size [2.2 1 2.2] :color :blue
-           :details "Markdown shown in a dialog when the block is clicked."}
-          {:id :store :label "Object storage" :shape :cylinder :at [15 0] :size [2.2 1.4 2.2]
-           :color :green :step 3}]
- :edges  [{:from :client :to :store :step 1 :color :blue :lane -0.45 :packet :batch}]
- :panels {:query {:at [-3.5 2.4 2] :width 7 :tilt :facing :step 0}}}
-```
-
-- **Nodes:** `:at [x z]` is the centre, `:size [width height depth]`, `:shape` is `:box` (default), `:cylinder` or `:svg`. An `:svg` node extrudes the SVG file named by `:src` (next to `index.md`), each filled path in its own colour, fitted inside `:size`. A path drawn over earlier ones stands taller, so a background shape becomes a lower plate. Its `:tilt` lays it `:flat` (default, extruded upward) or stands it `:upright-left` or `:upright-right`, like a panel. `:color` is a palette keyword (`:blue :orange :violet :green :sand :red :slate`, see `src/blog/scene.clj`) or a CSS colour. A block rises out of the ground at its `:step` (default 0).
-- **Edges** run along the ground in an L shape with packets travelling from `:from` to `:to`. Packets run on an edge at its `:step` and on every edge at the last edge's step. `:lane` shifts an edge sideways to separate parallel ones, and `:packet :batch` draws flatter packets.
-- **Panels** show a code block from the post inside the scene. Tag the fence with `:panel` and the id. `:at [x y z]` is the panel's centre, `:width` its width (the height follows the content), and `:tilt` is `:facing` (square to the camera), `:upright` (standing, turned toward the camera), `:upright-left` or `:upright-right` (standing along the grid lines, like the left or right side of a block) or `:flat`.
-
-### Shots
+### Sections and steps
 
 A `shot` fence starts a new section. Everything after it, up to the next shot, is that section's text. The text before the first shot, under the post's title, opens the post.
 
+The scene builds up one section at a time. Each section is a step: blocks, edges and panels appear in the section that defines them and stay for the rest of the post. A section adds blocks and edges with a `scene` fence, anywhere in its text, and panels with code fences tagged `:panel`. Positions are grid units on the ground.
+
 ````markdown
 ```shot
-{:focus [:client :query] :text :left :step 1}
+{:focus [:client :store :query] :text :left}
+```
+
+## Reading the files
+
+```scene
+{:nodes [{:id :client :label "Clojure client" :at [0 0] :size [2.2 1 2.2] :color :blue
+          :details "Markdown shown in a dialog when the block is clicked."}
+         {:id :store :label "Object storage" :shape :cylinder :at [15 0] :size [2.2 1.4 2.2] :color :green}]
+ :edges [{:from :client :to :store :color :blue :lane -0.45 :packet :batch}]}
+```
+
+```clojure :panel query :at [-3.5 2.4 2] :width 7
+(clark/read-parquet spark "s3://data/cities")
 ```
 ````
 
+### Shots
+
 - `:focus`: the node and panel ids for the camera to frame. Empty frames the whole scene.
 - `:text`: where the text sits: `:left`, `:right` or `:bottom`.
-- `:step`: the scene's step. Blocks, edges and panels at or below it are shown.
 - `:zoom`: multiplies the framing zoom for this shot only.
 
-Options a shot leaves out carry over from the shot before. The build warns about a shot that focuses on an id the scene doesn't have.
+Options a shot leaves out carry over from the shot before. The build warns about a shot that focuses on an id that isn't defined in its section or an earlier one.
+
+### The scene
+
+A `scene` fence holds a map of `:nodes` and `:edges`. A section can have several, and ids are unique across the post.
+
+- **Nodes:** `:at [x z]` is the centre, `:size [width height depth]`, `:shape` is `:box` (default), `:cylinder` or `:svg`. An `:svg` node extrudes the SVG file named by `:src` (next to `index.md`), each filled path in its own colour, fitted inside `:size`. A path drawn over earlier ones stands taller, so a background shape becomes a lower plate. Its `:tilt` lays it `:flat` (default, extruded upward) or stands it `:upright-left` or `:upright-right`, like a panel. `:color` is a palette keyword (`:blue :orange :violet :green :sand :red :slate`, see `src/blog/scene.clj`) or a CSS colour. `:details` is Markdown shown in a dialog when the block is clicked.
+- **Edges** run along the ground in an L shape with packets travelling from `:from` to `:to`, which must be nodes in the same section or an earlier one. Packets run on the edges a section adds, and on every edge from the section that adds the last edges onward. `:lane` shifts an edge sideways to separate parallel ones, and `:packet :batch` draws flatter packets.
+- **Panels** show a code block inside the scene. Tag the code fence with `:panel` and an id, written without a colon, and place it with options on the same fence: `:at [x y z]` is the panel's centre, `:width` its width (default 6; the height follows the content), and `:tilt` is `:facing` (square to the camera, the default), `:upright` (standing, turned toward the camera), `:upright-left` or `:upright-right` (standing along the grid lines, like the left or right side of a block) or `:flat`.
 
 ### Code fences
 
@@ -88,10 +94,11 @@ Options a shot leaves out carry over from the shot before. The build warns about
 | ` ```clojure :run ` | Run by `bb examples`. The build shows the captured output underneath. |
 | ` ```clojure :run :throws ` | The exception is the point: record it instead of failing. |
 | ` ```clojure :tab "Clark" ` | Consecutive `:tab` fences become one tabbed block (e.g. Clark vs. PySpark). |
-| ` ```clojure :panel query ` | Shown on panel `query` in the scene (and kept in the text for screen readers). |
+| ` ```clojure :panel query :at [x y z] ` | Shown on panel `query` in the scene (and kept in the text for screen readers). |
 | ` ```output ` | Hand-written output for the fence directly above it, labelled *illustrative*. |
 | ` ```output :edn ` | The same, as an EDN value such as `{:kind :dataframe :columns […] :rows […]}`. |
 | ` ```shot ` | Starts a section; see above. |
+| ` ```scene ` | Adds blocks and edges to the scene in this section; see above. |
 
 Options after the language are read as EDN: a keyword followed by a value is an option, and a bare keyword is a flag. `:title "deps.edn"` replaces the language label in the block's header. Options that aren't valid EDN fail the build.
 
@@ -143,7 +150,7 @@ src/blog/
   content.clj       reading posts and their outputs.edn
   markdown.clj      Markdown → Hiccup, code-fence conventions, splitting into sections
   post.clj          the post page
-  scene.clj         scene.edn → the data static/js/post.js reads
+  scene.clj         scene fences and panels → the data static/js/post.js reads
   code.clj          fence options, snippet hashing, form splitting (shared with bb examples)
   highlight.clj     build-time syntax highlighting
   output.clj        rendering outputs; spark_text.clj finds show/printSchema/explain text

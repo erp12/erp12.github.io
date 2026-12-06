@@ -1,10 +1,9 @@
 (ns blog.scene
-  "The 3D scene behind a post, read from the scene.edn next to its index.md
-  and written into the page for static/js/post.js."
+  "The 3D scene behind a post, gathered from the ```scene fences and panel
+  code blocks in its sections and written into the page for static/js/post.js."
   (:require [babashka.fs :as fs]
             [blog.markdown :as markdown]
             [cheshire.core :as json]
-            [clojure.edn :as edn]
             [clojure.string :as str]
             [hiccup2.core :as h]))
 
@@ -38,18 +37,46 @@
                           {:node id :tilt tilt})))
         (assoc node :src (str url src)))))
 
-(defn load-scene
-  "Reads the scene.edn in a post's directory."
-  [{:keys [dir path] :as post}]
-  (let [f (fs/path dir "scene.edn")]
-    (if (fs/exists? f)
-      (update (edn/read-string (slurp (fs/file f))) :nodes #(mapv (partial resolve-svg post) %))
-      (throw (ex-info (str path ": every post needs a scene.edn next to it") {:dir dir})))))
-
-(defn ids
-  "The ids a shot can focus on: every node and panel."
-  [{:keys [nodes panels]}]
-  (set (concat (map :id nodes) (keys panels))))
+(defn world
+  "The post's scene from its `sections` (see blog.markdown/sections): the
+  nodes and edges of each ```scene fence and each panel code block, at the
+  step of the section that holds them, which is the section's position.
+  Returns {:nodes :edges :panels :defined}, where :defined maps each id to its
+  step."
+  [{:keys [dir path] :as post} sections]
+  (let [fail! #(throw (ex-info (str path ": " %1) %2))]
+    (when (fs/exists? (fs/path dir "scene.edn"))
+      (fail! (str "scene.edn is no longer read. Move its nodes and edges into ```scene fences in the "
+                  "sections where they appear, and each panel's :at, :width and :tilt onto its code fence.")
+             {}))
+    (reduce
+     (fn [w [step {:keys [scene panels]}]]
+       (let [nodes (mapcat :nodes scene)
+             edges (mapcat :edges scene)]
+         (doseq [e (concat nodes edges panels) :when (contains? e :step)]
+           (fail! (str "scene elements appear in the section that defines them, so they take no :step: "
+                       (pr-str (select-keys e [:id :from :to :step])))
+                  {:element e}))
+         (doseq [{:keys [id at]} panels :when (not (and (vector? at) (= 3 (count at))))]
+           (fail! (str "panel " id " needs :at [x y z] on its code fence, the centre of the panel in the scene")
+                  {:panel id}))
+         (let [defined (reduce (fn [d {:keys [id]}]
+                                 (cond (not (keyword? id)) (fail! (str "a node needs an :id keyword, not " (pr-str id)) {:id id})
+                                       (d id)              (fail! (str "two scene elements have the id " id) {:id id})
+                                       :else               (assoc d id step)))
+                               (:defined w) (concat nodes panels))
+               node? (into (set (map :id (:nodes w))) (map :id nodes))]
+           (doseq [{:keys [from to]} edges, id [from to] :when (not (node? id))]
+             (fail! (str "an edge from " from " to " to " refers to " id
+                         ", which isn't a node in this section or an earlier one")
+                    {:edge [from to]}))
+           (-> w
+               (assoc :defined defined)
+               (update :nodes into (map #(resolve-svg post (assoc % :step step))) nodes)
+               (update :edges into (map #(assoc % :step step)) edges)
+               (update :panels into (map #(assoc % :step step)) panels)))))
+     {:nodes [] :edges [] :panels [] :defined {}}
+     (map-indexed vector sections))))
 
 (defn- world-data [{:keys [nodes edges panels]}]
   {:nodes  (for [{:keys [id label at size shape step src tilt] :as n} nodes]
@@ -59,7 +86,7 @@
    :edges  (for [{:keys [from to step lane packet] :as e} edges]
              {:from (name from) :to (name to) :step (or step 0) :lane (or lane 0)
               :color (color (:color e)) :packet (name (or packet :cube))})
-   :panels (into {} (for [[id {:keys [at width tilt step]}] panels]
+   :panels (into {} (for [{:keys [id at width tilt step]} panels]
                       [(name id) {:at at :width (or width 6) :tilt (name (or tilt :facing)) :step (or step 0)}]))})
 
 (defn elements

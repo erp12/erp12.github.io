@@ -24,7 +24,7 @@
   [out-dir {:keys [dir url]}]
   (doseq [f (fs/glob dir "**")
           :when (and (fs/regular-file? f)
-                     (not (#{"index.md" "outputs.edn" "scene.edn"} (str (fs/file-name f)))))]
+                     (not (#{"index.md" "outputs.edn"} (str (fs/file-name f)))))]
     (let [dest (fs/path out-dir (subs url 1) (str (fs/relativize dir f)))]
       (fs/create-dirs (fs/parent dest))
       (fs/copy f dest {:replace-existing true}))))

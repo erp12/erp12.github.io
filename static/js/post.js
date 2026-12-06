@@ -43,7 +43,7 @@ document.documentElement.classList.add('is-scene-ready');
 const panels = [];
 for (const [id, p] of Object.entries(spec.panels)) {
   const el = root.querySelector(`.c-scene-panel[data-panel="${CSS.escape(id)}"]`);
-  if (!el) { console.warn(`scene.edn has panel ${id}, but no code block is tagged :panel ${id}`); continue; }
+  if (!el) { console.warn(`No code block on the page is tagged :panel ${id}`); continue; }
   // The stage is hidden from assistive technology, so a copy stays in the text for screen readers.
   const copy = el.cloneNode(true);
   copy.classList.add('is-screen-reader-copy');
