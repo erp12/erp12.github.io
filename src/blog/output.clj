@@ -1,16 +1,7 @@
 (ns blog.output
-  "Rendering example outputs.
-
-  A captured block (see examples/src/blog/examples/runner.clj) looks like
-
-    {:forms [{:code  \"(c/show df)\"
-              :out   \"+---+…\"          ; stdout, may be empty
-              :value {:kind :nil}      ; see `render-value`
-              :error {:class … :message …}}]}
-
-  Hand-written outputs (an ```output fence) are just text, or an EDN value
-  map with ```output :edn. Text is scanned for Spark show() tables,
-  printSchema() trees and explain() plans, each rendered as HTML."
+  "Renders example output as HTML: what `bb examples` captured (the shapes
+  are listed in examples/src/blog/examples/present.clj) or what an ```output
+  fence holds."
   (:require [blog.highlight :as hl]
             [blog.spark-text :as spark]
             [clojure.edn :as edn]

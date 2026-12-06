@@ -1,11 +1,7 @@
 (ns blog.tailwind
-  "Runs the Tailwind v4 standalone CLI: a single binary, no Node. The official
-  first-party plugins, including @tailwindcss/typography, are built into the
-  binary, so `@plugin \"@tailwindcss/typography\"` works without npm.
-
-  Where the binary comes from, in order:
-    1. $TAILWIND_BIN
-    2. .bin/tailwindcss-v<version>, downloaded on first use (version in site.edn)"
+  "Runs the Tailwind v4 standalone CLI, which needs no Node. The binary is
+  $TAILWIND_BIN if set, otherwise .bin/tailwindcss-v<version>, downloaded on
+  first use."
   (:require [babashka.fs :as fs]
             [babashka.process :as p]
             [clojure.string :as str]))

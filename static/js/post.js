@@ -144,7 +144,7 @@ addEventListener('scroll', () => {
   requestAnimationFrame(() => { scrollQueued = false; fromScroll(); });
 }, { passive: true });
 
-// Presenting: one section at a time, stepped with the keyboard, for talks.
+// Presenting: one section at a time, stepped with the keyboard, for giving the post as a talk.
 const presentButton = root.querySelector('.c-scene__present');
 // The URL follows the section while presenting (#present/3), so a reload or a
 // shared link opens at the same place.

@@ -1,8 +1,8 @@
-# Blog and talks
+# Blog
 
-A static site for posts and talks about Clark, a Clojure client for Spark Connect, and later other topics. It's plain Clojure, run by [Babashka](https://babashka.org), and deployed to GitHub Pages.
+A static site for posts about Clark, a Clojure client for Spark Connect, and later other topics. Every post is told over one isometric 3D scene: as the reader scrolls, the camera moves to the part of the scene each section is about. The same page doubles as a talk in Present mode. The site is plain Clojure run by [Babashka](https://babashka.org), deployed to GitHub Pages. [docs/scene-posts.md](docs/scene-posts.md) explains the design.
 
-> **Placeholders to replace:** the site name (`:title` in `site.edn`), Clark's library name (`:examples :clark-lib`), and the Clark calls in the sample post and talk. The sample `outputs.edn` files are hand-written stand-ins, not real captures.
+> **Placeholders to replace:** the site name (`:title` in `site.edn`), Clark's library name (`:examples :clark-lib`), and the Clark calls in the sample posts. The sample `outputs.edn` is a hand-written stand-in, not a real capture.
 
 ## Quick start
 
@@ -18,10 +18,8 @@ To see what's installed and what's missing (including the optional `bb examples`
 | Task | What it does |
 |---|---|
 | `bb build` | Build into `public/`. Add `--drafts` to include drafts. |
-| `bb serve [--port N]` | Dev server with clean URLs, plus `watch`. Open pages reload after each successful rebuild. |
-| `bb watch [--drafts]` | Rebuild whenever `content/`, `src/`, `styles/`, `static/` or `site.edn` changes. |
-| `bb new-post <slug>` | Create `content/posts/<slug>/index.md` as a draft. |
-| `bb new-talk <slug>` | Create `content/talks/<slug>/index.md`. |
+| `bb serve [--port N]` | Dev server with clean URLs. Rebuilds when `content/`, `src/`, `styles/`, `static/` or `site.edn` changes, and reloads open pages. |
+| `bb new-post <slug>` | Create `content/posts/<slug>/` with a draft `index.md` and a starter `scene.edn`. |
 | `bb examples <slug>…` | Run a post's `clojure :run` blocks on the JVM and write `outputs.edn`. |
 | `bb examples --check [--latest] [<slug>…]` | Re-run blocks and report which posts would now produce different output. Writes nothing. |
 | `bb tailwind-install` | Download the pinned Tailwind binary (CI uses this). |
@@ -30,21 +28,57 @@ To see what's installed and what's missing (including the optional `bb examples`
 
 Each post is a directory, `content/posts/<slug>/`, which becomes `/posts/<slug>/`. It contains:
 
-- `index.md`: EDN front matter, then Markdown.
+- `index.md`: EDN front matter, then Markdown split into sections by `shot` fences.
+- `scene.edn`: the 3D scene behind the post.
 - `outputs.edn`: captured example output, written by `bb examples`. Commit it.
-- Any other files (images, downloads), copied next to the page as-is.
+- Any other files (images, downloads), copied next to the page as they are.
+
+`content/posts/component-tour/` uses every feature below and is the quickest reference.
 
 ```clojure
 {:title         "Reading Parquet with Clark"
  :date          "2026-12-05"
  :summary       "One sentence for the index, the Atom feed and social cards."
  :tags          ["clark" "parquet"]
- :layout        :post
  :clark-version {:git/tag "v0.3.0" :git/sha "1a2b3c4"}  ; what :run blocks run against
- :draft         true                                    ; hidden from `bb build`
+ :draft         true                                    ; left out of `bb build`
  :outdated      "Clark 0.4 renamed `where`. The examples still show 0.3."  ; optional banner, Markdown allowed
  :image         "/posts/reading-parquet/card.png"}      ; optional og:image
 ```
+
+### The scene
+
+`scene.edn` holds blocks (`:nodes`), the flows between them (`:edges`) and code panels (`:panels`). Positions are grid units on the ground.
+
+```clojure
+{:nodes  [{:id :client :label "Clojure client" :at [0 0] :size [2.2 1 2.2] :color :blue
+           :details "Markdown shown in a dialog when the block is clicked."}
+          {:id :store :label "Object storage" :shape :cylinder :at [15 0] :size [2.2 1.4 2.2]
+           :color :green :step 3}]
+ :edges  [{:from :client :to :store :step 1 :color :blue :lane -0.45 :packet :batch}]
+ :panels {:query {:at [-3.5 2.4 2] :width 7 :tilt :facing :step 0}}}
+```
+
+- **Nodes:** `:at [x z]` is the centre, `:size [width height depth]`, `:shape` is `:box` (default) or `:cylinder`. `:color` is a palette keyword (`:blue :orange :violet :green :sand :red :slate`, see `src/blog/scene.clj`) or a CSS colour. A block rises out of the ground at its `:step` (default 0).
+- **Edges** run along the ground in an L shape with packets travelling from `:from` to `:to`. Packets run on an edge at its `:step` and on every edge at the last edge's step. `:lane` shifts an edge sideways to separate parallel ones, and `:packet :batch` draws flatter packets.
+- **Panels** show a code block from the post inside the scene. Tag the fence with `:panel` and the id. `:at [x y z]` is the panel's centre, `:width` its width (the height follows the content), and `:tilt` is `:facing` (square to the camera), `:upright` or `:flat`.
+
+### Shots
+
+A `shot` fence starts a new section. Everything after it, up to the next shot, is that section's text. The text before the first shot, under the post's title, opens the post.
+
+````markdown
+```shot
+{:focus [:client :query] :text :left :step 1}
+```
+````
+
+- `:focus`: the node and panel ids for the camera to frame. Empty frames the whole scene.
+- `:text`: where the text sits: `:left`, `:right` or `:bottom`.
+- `:step`: the scene's step. Blocks, edges and panels at or below it are shown.
+- `:zoom`: multiplies the framing zoom for this shot only.
+
+Options a shot leaves out carry over from the shot before. The build warns about a shot that focuses on an id the scene doesn't have.
 
 ### Code fences
 
@@ -52,23 +86,20 @@ Each post is a directory, `content/posts/<slug>/`, which becomes `/posts/<slug>/
 |---|---|
 | ` ```clojure ` | Static: highlighted, never run. Use it for fragments and pseudo-code. |
 | ` ```clojure :run ` | Run by `bb examples`. The build shows the captured output underneath. |
-| ` ```clojure :run :steps ` | Revealed one top-level form at a time, each with its own output. |
 | ` ```clojure :run :throws ` | The exception is the point: record it instead of failing. |
-| ` ```clojure :steps ` | A static block, stepped through line by line (by form for Clojure). |
 | ` ```clojure :tab "Clark" ` | Consecutive `:tab` fences become one tabbed block (e.g. Clark vs. PySpark). |
+| ` ```clojure :panel query ` | Shown on panel `query` in the scene (and kept in the text for screen readers). |
 | ` ```output ` | Hand-written output for the fence directly above it, labelled *illustrative*. |
 | ` ```output :edn ` | The same, as an EDN value such as `{:kind :dataframe :columns […] :rows […]}`. |
-| ` ```component ` | An EDN call to a registered component: `[:diagram/spark-connect-flow {:trigger :scroll}]`. |
+| ` ```shot ` | Starts a section; see above. |
 
-Options after the language are read as EDN: a keyword followed by a value is an option, and a bare keyword is a flag. `:title "deps.edn"` replaces the language label in the block's header.
+Options after the language are read as EDN: a keyword followed by a value is an option, and a bare keyword is a flag. `:title "deps.edn"` replaces the language label in the block's header. Options that aren't valid EDN fail the build.
 
-Output text (captured or hand-written) is scanned for Spark's text formats:
+Highlighting covers Clojure/EDN, Python and shell; other languages show as plain text. Output text, captured or hand-written, is scanned for Spark's formats: `show()` tables become HTML tables with the raw text one click away, `printSchema()` trees become a nested field list, and `explain()` plans get their operators highlighted. A seq of maps returned by a form is also shown as a table. For a block with several forms, every form's printed output is shown, and the value of the last form.
 
-- `show()` tables become HTML tables, with a Table/Raw switch.
-- `printSchema()` trees become a nested field list.
-- `explain()` plans get their operators highlighted.
+### Presenting
 
-A seq of maps returned by a form is also rendered as a table.
+The **Present** button, or `#present` in the URL, shows one section at a time over the scene for giving the post as a talk. → or PageDown or Space moves on, ← or PageUp goes back, Home and End jump to the ends, and Escape returns to the same place in the post. The URL follows the section (`#present/3`), so reloading or sharing a link returns to it.
 
 ### Capturing output
 
@@ -101,15 +132,6 @@ bb examples --check --latest   # against :latest-clark: which posts would change
 
 The check re-runs each post's blocks, compares the results with the committed ones (ignoring timings), lists the posts and blocks that are `changed`, `missing` or `error`, and exits 1 if anything drifted. It never overwrites anything. Then either re-capture with a newer `:clark-version`, or set `:outdated` to show a banner.
 
-## Talks
-
-Each talk is a directory, `content/talks/<slug>/index.md`, which becomes `/talks/<slug>/`. It's a standalone page with the CSS inlined. A talk is Markdown like a post, with slides separated by `---`, and it uses the same fences, components and diagrams. `bb examples <talk-slug>` works too. The front matter adds `:event` and `:location`, which appear on the generated title slide.
-
-- **Keys:** → or PageDown for next, ← or PageUp for previous, Home/End, F for fullscreen. Most presentation clickers send PageUp/PageDown.
-- **Steps:** a slide with a diagram or a `:steps` block gets one key press per build before moving on.
-- **URL:** the hash follows the step (`#7`), so reloading or sharing a link returns to the same place.
-- **Layout:** slides are a 16:9 stage that scales to the window using container-query units.
-
 ## How it's built
 
 ```
@@ -117,34 +139,32 @@ bb.edn              tasks
 site.edn            site config: title, base URL, pinned versions, examples settings
 deps.edn            JVM alias for bb examples only
 src/blog/
-  content.clj       loading documents and front matter
-  markdown.clj      nextjournal/markdown → Hiccup, code-fence conventions
-  code.clj          fence options, snippet hashing, form splitting (shared with examples)
+  build.clj         the build: posts, listings, feed, sitemap
+  content.clj       reading posts and their outputs.edn
+  markdown.clj      Markdown → Hiccup, code-fence conventions, splitting into sections
+  post.clj          the post page
+  scene.clj         scene.edn → the data static/js/post.js reads
+  code.clj          fence options, snippet hashing, form splitting (shared with bb examples)
   highlight.clj     build-time syntax highlighting
-  output.clj        rendering outputs; spark_text.clj parses show/printSchema/explain text
-  ui.clj            Datastar components: tabs, stepper, raw/table toggle
-  diagrams.clj      animated SVG helper + the Spark Connect diagram
-  iso.clj           isometric 3D diagrams (experimental); rendered by static/js/iso.js
-  scene.clj         scene posts, told over one 3D scene (experimental); static/js/scene.js
-  components.clj    registry for ```component fences
-  layouts.clj       pages as functions; talks.clj, feeds.clj (Atom, sitemap)
-  build.clj         the build; dev.clj server + watcher; examples.clj; tailwind.clj
+  output.clj        rendering outputs; spark_text.clj finds show/printSchema/explain text
+  layouts.clj       page shell and listing pages; feeds.clj (Atom, sitemap)
+  examples.clj      bb examples; dev.clj dev server; tailwind.clj; cli.clj
 examples/src/       JVM runner and `present`
-static/             copied into public/ as-is (js/iso.js, js/scene.js, js/iso-world.js)
+static/js/          post.js (the page), world.js (the 3D scene), tabs.js
 styles/site.css     tokens, Tailwind setup, component styles
-content/            posts/ and talks/
+content/posts/      the posts
+docs/               design notes
 ```
 
-Dependencies: Babashka (which bundles nextjournal/markdown, Hiccup, rewrite-clj and http-kit), the Tailwind standalone binary, and CDN assets at runtime: Datastar, Google Fonts, and Three.js on pages with an isometric diagram. The Clojure CLI is needed only for `bb examples`.
+Dependencies: Babashka (which bundles nextjournal/markdown, Hiccup, rewrite-clj, cheshire and http-kit), the Tailwind standalone binary, and Google Fonts and Three.js from CDNs at runtime. The Clojure CLI is needed only for `bb examples`.
 
 ### Decisions worth knowing
 
-- **Syntax highlighting** is a small regex tokenizer in `highlight.clj` (Clojure/EDN, Python, shell and SQL). Pygments, Chroma or Shiki would each add another runtime or binary to CI. This blog's languages are easy to tokenize, and a hand-rolled tokenizer can't fail on fragments or pseudo-code: anything it doesn't recognise passes through as text. To add a language, add a rule vector to `languages`.
+- **Syntax highlighting** is a small regex tokenizer in `highlight.clj`. Pygments, Chroma or Shiki would each add another runtime or binary to CI. This blog's languages are easy to tokenize, and a hand-rolled tokenizer can't fail on fragments or pseudo-code. To add a language, add a rule vector to `languages`.
 - **Tailwind:** the v4 standalone CLI bundles `@tailwindcss/typography`, so `@plugin` works without npm. Tailwind scans `src/**/*.clj` and `content/**/*.md`. In Hiccup, write utility classes as `:class "…"` strings rather than `:div.foo.bar` shorthand, so the scanner finds them. Component styles use `c-*` classes in `styles/site.css`.
-- **Design tokens:** every colour, font and size is a CSS variable on `:root`, exposed to Tailwind with `@theme inline` (`bg-paper`, `text-ink`, `font-display`, …). **Dark mode** is a block of token overrides under `:root[data-theme="dark"]`. To turn it on, set the attribute (for example from a toggle) or change that selector to `@media (prefers-color-scheme: dark)`.
-- **Datastar** (v1, from jsDelivr) handles every interaction through `data-*` attributes generated in `ui.clj`. One gotcha: Datastar splits an expression on top-level `;` and returns the last statement. Write multi-step handlers as `;`-separated expressions (`cond && (a, b)`), not `if { … }` blocks. See the talk key handler in `talks.clj`.
-- **Diagrams** are hand-written SVG in Clojure. `animated` keeps a step number and toggles `.at-N` (step ≥ N) and `.is-N` (step = N) classes, and CSS does the motion: `d-show-N` elements fade in, `d-play-N` elements animate. The trigger is `:step` (buttons), `:scroll` (plays once in view, using `data-on-intersect`), or the talk's build counter. The animations respect `prefers-reduced-motion`.
-- **IDs** for component signals come from a per-page counter, so rebuilding unchanged content gives identical HTML.
+- **Design tokens:** every colour, font and size is a CSS variable on `:root`, exposed to Tailwind with `@theme inline` (`bg-paper`, `text-ink`, `font-display`, …). The 3D scene reads the same variables. **Dark mode** is a block of token overrides under `:root[data-theme="dark"]`. To turn it on, set the attribute (for example from a toggle) or change that selector to `@media (prefers-color-scheme: dark)`.
+- **JavaScript** is three small ES modules in `static/js/`, loaded directly with no bundler. Three.js comes from the CDN URL pinned in `site.edn` through an import map on each post page. Everything else works without JavaScript: the post reads as a single column and every tab shows.
+- **Feeds** are written by a tiny XML emitter in `feeds.clj`, because clojure.data.xml writes a literal `xmlns` attribute in a way that breaks Atom readers. Entries carry the summary and a link, since feed readers can't show the scene.
 
 ## Deployment
 

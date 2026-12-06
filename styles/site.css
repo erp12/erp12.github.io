@@ -5,9 +5,9 @@
  *  2. Design tokens: every colour, font and size is a CSS variable on :root
  *  3. Dark theme: overrides the tokens only (not wired up yet; see README)
  *  4. Base and prose
- *  5. Components (c-*): code, outputs, tabs, stepper, toggle, diagrams
- *  6. Pages: masthead, index, post
- *  7. Talks
+ *  5. Components (c-*): code, outputs, tabs, scene labels and the details dialog
+ *  6. Pages: masthead, listings, post header
+ *  7. Posts: the scene behind the text, and Present mode
  */
 
 /* 1. Tailwind ---------------------------------------------------------------- */

@@ -1,16 +1,7 @@
 (ns blog.examples.runner
-  "Evaluates a post's `clojure :run` blocks. Started by `bb examples` as
-
-    clojure -Sdeps '{:deps {<clark> <coord>}}' -X:examples :in '\"req.edn\"' :out '\"res.edn\"'
-
-  All blocks of one post run in order in one namespace, so later blocks
-  see earlier defs, as a reader working through the post would. Each block
-  arrives already split into top-level forms (blog.code/split-forms). Every
-  form is evaluated separately, recording its stdout, its value (turned into
-  plain data by `present`) and any exception.
-
-  Only plain data goes into the results file: the site build reads it with
-  clojure.edn and must never need Clark, Spark or a JVM."
+  "Evaluates a post's `clojure :run` blocks for `bb examples`, in one
+  namespace per post, recording each form's stdout, value and exception as
+  plain data the site build can read without a JVM."
   (:require [blog.examples.present :as present]
             [clojure.edn :as edn]
             [clojure.string :as str])

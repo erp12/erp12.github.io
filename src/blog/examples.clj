@@ -1,19 +1,6 @@
 (ns blog.examples
-  "`bb examples`: run a post's `clojure :run` blocks on the JVM and store the
-  results in its outputs.edn.
-
-    bb examples <slug>...           capture (rewrites outputs.edn)
-    bb examples --check [<slug>...] re-run and report drift; writes nothing
-    bb examples --check --latest    …against the newest Clark, not the pinned one
-
-  The work happens in a separate `clojure -X:examples` process (see deps.edn
-  and examples/src/blog/examples/runner.clj). Clark is added to it with
-  -Sdeps using the post's :clark-version:
-
-    {:git/tag \"v0.3.0\" :git/sha \"abc1234\"} a release
-    \"abc1234\"                                a bare git sha
-    \"../clark\" or {:local/root \"../clark\"}  a local checkout
-    (absent)                                 :default-clark from site.edn"
+  "`bb examples`: runs a post's `clojure :run` blocks on the JVM, against the
+  Clark version the post pins, and stores the results in its outputs.edn."
   (:require [babashka.fs :as fs]
             [babashka.process :as p]
             [blog.content :as content]
@@ -25,7 +12,9 @@
            [java.time.temporal ChronoUnit]))
 
 (defn clark-coord
-  "The tools.deps coordinate to run `post` against."
+  "The tools.deps coordinate to run `post` against, from its :clark-version:
+  {:git/tag … :git/sha …}, a bare sha string, a path, or nothing for
+  :default-clark in site.edn. With `latest?`, :latest-clark instead."
   [site post latest?]
   (let [{:keys [default-clark latest-clark clark-url]} (:examples site)
         v     (get-in post [:meta :clark-version])

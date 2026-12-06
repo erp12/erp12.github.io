@@ -1,25 +1,16 @@
 (ns blog.examples.present
-  "Turns evaluated values into plain data for outputs.edn.
-
-  Each result is a map with a :kind the site knows how to render
-  (src/blog/output.clj):
+  "Turns evaluated values into plain data for outputs.edn. Each result is a
+  map with a :kind that src/blog/output.clj renders:
 
     {:kind :nil}
     {:kind :var       :text \"#'user/df\"}            hidden in posts
-    {:kind :string    :text \"…\"}                   Spark text (show/printSchema/explain) is detected at build time
+    {:kind :string    :text \"…\"}                   Spark text is recognised at build time
     {:kind :dataframe :columns [\"id\" {:name \"n\" :type \"bigint\"}] :rows [[…]] :raw \"…\" :total 1000}
     {:kind :schema    :fields [{:name :type :nullable :fields}]}
     {:kind :plan      :text \"== Physical Plan == …\"}
     {:kind :value     :text \"pretty-printed value\"}
 
-  Adding Clark types: `present` dispatches on class, so add a defmethod for
-  Clark's DataFrame, schema or plan type below. The method bodies are the only
-  place this project depends on Clark's API. For example:
-
-    (defmethod present clark.core.DataFrame [df]
-      (let [rows (clark/collect (clark/limit df 20))]
-        {:kind :dataframe :columns (clark/columns df) :rows (mapv vals rows)
-         :raw (with-out-str (clark/show df))}))"
+  To render Clark's own types richly, add a `present` method for each class."
   (:require [clojure.pprint :as pp]
             [clojure.string :as str]))
 
