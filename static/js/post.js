@@ -19,9 +19,9 @@ const spec = JSON.parse(root.querySelector('.c-scene__world').textContent);
 const sections = [...root.querySelectorAll('.c-scene__section')];
 const shots = sections.map((s) => JSON.parse(s.dataset.shot));
 
-// Layers, back to front: code panels (HTML in 3D), the WebGL scene, block labels.
-// The WebGL scene punches transparent holes where panels are visible, so blocks
-// in front of a panel hide it and a panel in front of a block hides the block.
+// Layers, back to front: code panels (HTML in 3D), the WebGL scene, mesh labels.
+// The WebGL scene punches transparent holes where panels are visible, so meshes
+// in front of a panel hide it and a panel in front of a mesh hides the mesh.
 const panelLayer = new CSS3DRenderer();
 panelLayer.domElement.className = 'c-scene__panels';
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); // throws without WebGL, leaving the plain post

@@ -9,8 +9,8 @@
 ```
 
 ```clojure :scene
-{:nodes [{:id :clj-logo :shape :svg :src "clojure-logo.svg" :tilt :upright-left :at [-15 -3] :size [3 3 0.01]}
-         {:id :spark-logo :shape :svg :src "spark-logo.svg" :tilt :upright-left :at [-15 3] :size [5 3 0.01]}]
+{:meshes [{:id :clj-logo :shape :svg :src "clojure-logo.svg" :tilt :upright-left :at [-15 -3] :size [3 3 0.01]}
+          {:id :spark-logo :shape :svg :src "spark-logo.svg" :tilt :upright-left :at [-15 3] :size [5 3 0.01]}]
  :edges [{:from :clj-logo :to :clj-data :color :green}
          {:from :spark-logo :to :spark-data :color :orange}]}
 ```
@@ -20,8 +20,8 @@ Apache Spark is a dominante framework for distributed computing, especially for 
 Clojure and Apache Spark both run on the JVM, but sharing a runtime isn't why they fit together. Over its first few years, Spark's API moved from distributed collections of arbitrary objects to DataFrames: open, generic data transformed by a library of generic functions in declarative pipelines, often written interactively. Clojure has been built on those ideas from the start. This post walks through the similarities, then through the technical problems that make using Spark from Clojure harder than it should be, and the open source projects that have tried to solve them.
 
 ```clojure :scene
-{:nodes [{:id :spark-data :label "DataFrame rows" :at [0 3] :size [2.4 0.9 2] :color :orange}
-         {:id :clj-data :label "Maps and vectors" :at [0 -3] :size [2.4 0.9 2] :color :green}]}
+{:meshes [{:id :spark-data :label "DataFrame rows" :at [0 3] :size [2.4 0.9 2] :color :orange}
+          {:id :clj-data :label "Maps and vectors" :at [0 -3] :size [2.4 0.9 2] :color :green}]}
 ```
 
 ```clojure :shot
@@ -70,8 +70,8 @@ One of Clojure core design philosopies is to allow make it easier to build "situ
 ```
 
 ```clojure :scene
-{:nodes [{:id :clj-core :label "clojure.core" :at [5 -2.6] :size [2.4 0.9 2] :color :blue}
-         {:id :spark-fns :label "Spark SQL functions" :at [5 2.6] :size [2.4 0.9 2] :color :orange}]
+{:meshes [{:id :clj-core :label "clojure.core" :at [5 -2.6] :size [2.4 0.9 2] :color :blue}
+          {:id :spark-fns :label "Spark SQL functions" :at [5 2.6] :size [2.4 0.9 2] :color :orange}]
  :edges [{:from :clj-core :to :spark-fns :color :violet}]}
 ```
 
@@ -104,8 +104,8 @@ cities
 ```
 
 ```clojure :scene
-{:nodes [{:id :clj-shape :label "spec and Malli" :at [10 -2.6] :size [2.4 0.9 2] :color :blue}
-         {:id :spark-analyzer :label "Analyzer" :at [10 2.6] :size [2.4 0.9 2] :color :orange}]
+{:meshes [{:id :clj-shape :label "spec and Malli" :at [10 -2.6] :size [2.4 0.9 2] :color :blue}
+          {:id :spark-analyzer :label "Analyzer" :at [10 2.6] :size [2.4 0.9 2] :color :orange}]
  :edges [{:from :clj-shape :to :spark-analyzer :color :violet}]}
 ```
 
@@ -139,8 +139,8 @@ Did you mean one of the following? [`population`, `name`, `country`].
 ```
 
 ```clojure :scene
-{:nodes [{:id :clj-pipeline :label "Transducers" :at [15 -2.6] :size [2.4 0.9 2] :color :blue}
-         {:id :spark-chain :label "Whole-stage codegen" :at [15 2.6] :size [2.4 0.9 2] :color :orange}]
+{:meshes [{:id :clj-pipeline :label "Transducers" :at [15 -2.6] :size [2.4 0.9 2] :color :blue}
+          {:id :spark-chain :label "Whole-stage codegen" :at [15 2.6] :size [2.4 0.9 2] :color :orange}]
  :edges [{:from :clj-pipeline :to :spark-chain :color :violet}]}
 ```
 
@@ -177,8 +177,8 @@ cities
 ```
 
 ```clojure :scene
-{:nodes [{:id :clj-repl :label "REPL" :at [20 -2.6] :size [2.4 0.9 2] :color :blue}
-         {:id :spark-shell :label "spark-shell" :at [20 2.6] :size [2.4 0.9 2] :color :orange}]
+{:meshes [{:id :clj-repl :label "REPL" :at [20 -2.6] :size [2.4 0.9 2] :color :blue}
+          {:id :spark-shell :label "spark-shell" :at [20 2.6] :size [2.4 0.9 2] :color :orange}]
  :edges [{:from :clj-repl :to :spark-shell :color :violet}]}
 ```
 
@@ -193,8 +193,8 @@ Spark is built for the same workflow. `spark-shell` and `pyspark` start a sessio
 ```
 
 ```clojure :scene
-{:nodes [{:id :clj-values :label "Persistent collections" :at [25 -2.6] :size [2.4 0.9 2] :color :blue}
-         {:id :spark-lazy :label "Immutable DataFrames" :at [25 2.6] :size [2.4 0.9 2] :color :orange}]
+{:meshes [{:id :clj-values :label "Persistent collections" :at [25 -2.6] :size [2.4 0.9 2] :color :blue}
+          {:id :spark-lazy :label "Immutable DataFrames" :at [25 2.6] :size [2.4 0.9 2] :color :orange}]
  :edges [{:from :clj-values :to :spark-lazy :color :violet}]}
 ```
 
@@ -209,8 +209,8 @@ Both also defer work. A lazy sequence computes elements as they're consumed, and
 ```
 
 ```clojure :scene
-{:nodes [{:id :clj-code-data :label "Code as data" :at [30 -2.6] :size [2.4 0.9 2] :color :blue}
-         {:id :catalyst :label "Catalyst plans" :at [30 2.6] :size [2.4 0.9 2] :color :orange}]
+{:meshes [{:id :clj-code-data :label "Code as data" :at [30 -2.6] :size [2.4 0.9 2] :color :blue}
+          {:id :catalyst :label "Catalyst plans" :at [30 2.6] :size [2.4 0.9 2] :color :orange}]
  :edges [{:from :clj-code-data :to :catalyst :color :violet}]}
 ```
 
@@ -225,12 +225,12 @@ Spark's queries are data too. A DataFrame is a tree of logical operators, and Ca
 ```
 
 ```clojure :scene
-{:nodes [{:id :repl :label "Clojure REPL" :at [38 0] :size [2.2 1 2.2] :color :blue
-          :details "Functions defined here are compiled to classes held in memory by the REPL's class loader."}
-         {:id :scala :label "Scala API" :at [42 0] :size [0.8 1.8 2.6] :color :sand
-          :details "Spark's API as the Scala compiler emits it: `MODULE$`, `Seq`, `Tuple2`, implicits and per-Scala-version artifacts."}
-         {:id :driver :label "Spark driver" :at [46.5 0] :size [2.4 1.6 2.4] :color :orange
-          :details "Plans the job and serializes the functions its tasks call."}]
+{:meshes [{:id :repl :label "Clojure REPL" :at [38 0] :size [2.2 1 2.2] :color :blue
+           :details "Functions defined here are compiled to classes held in memory by the REPL's class loader."}
+          {:id :scala :label "Scala API" :at [42 0] :size [0.8 1.8 2.6] :color :sand
+           :details "Spark's API as the Scala compiler emits it: `MODULE$`, `Seq`, `Tuple2`, implicits and per-Scala-version artifacts."}
+          {:id :driver :label "Spark driver" :at [46.5 0] :size [2.4 1.6 2.4] :color :orange
+           :details "Plans the job and serializes the functions its tasks call."}]
  :edges [{:from :repl :to :scala :color :blue}
          {:from :scala :to :driver :color :sand}]}
 ```
@@ -259,8 +259,8 @@ df.groupBy("country").agg(count("*").as("cities"))
 ```
 
 ```clojure :scene
-{:nodes [{:id :jar :label "AOT uberjar" :at [42 4.5] :size [2 0.8 2] :color :green
-          :details "Classes compiled ahead of time, which is how Spark expects to receive an application's code."}]
+{:meshes [{:id :jar :label "AOT uberjar" :at [42 4.5] :size [2 0.8 2] :color :green
+           :details "Classes compiled ahead of time, which is how Spark expects to receive an application's code."}]
  :edges [{:from :jar :to :driver :color :green}]}
 ```
 
@@ -275,12 +275,12 @@ To give Spark the classes it expects, Clojure projects compile ahead of time (AO
 ```
 
 ```clojure :scene
-{:nodes [{:id :ex1 :label "Executor" :at [51.5 -3] :size [1.4 0.8 1.4] :color :violet
-          :details "Loads classes from the application's jars. It can't see classes defined at the REPL."}
-         {:id :ex2 :label "Executor" :at [51.5 0] :size [1.4 0.8 1.4] :color :violet
-          :details "Loads classes from the application's jars. It can't see classes defined at the REPL."}
-         {:id :ex3 :label "Executor" :at [51.5 3] :size [1.4 0.8 1.4] :color :violet
-          :details "Loads classes from the application's jars. It can't see classes defined at the REPL."}]
+{:meshes [{:id :ex1 :label "Executor" :at [51.5 -3] :size [1.4 0.8 1.4] :color :violet
+           :details "Loads classes from the application's jars. It can't see classes defined at the REPL."}
+          {:id :ex2 :label "Executor" :at [51.5 0] :size [1.4 0.8 1.4] :color :violet
+           :details "Loads classes from the application's jars. It can't see classes defined at the REPL."}
+          {:id :ex3 :label "Executor" :at [51.5 3] :size [1.4 0.8 1.4] :color :violet
+           :details "Loads classes from the application's jars. It can't see classes defined at the REPL."}]
  :edges [{:from :driver :to :ex1 :color :red}
          {:from :driver :to :ex2 :color :red}
          {:from :driver :to :ex3 :color :red}]}
@@ -328,8 +328,8 @@ Spark has solved the first half of this for Scala. `spark-shell` writes the clas
 ```
 
 ```clojure :scene
-{:nodes [{:id :connect :label "Spark Connect" :at [42 -4.5] :size [2 0.8 2] :color :slate
-          :details "Plans go over gRPC as Protocol Buffers and results come back as Arrow batches. The client needs no Spark runtime."}]
+{:meshes [{:id :connect :label "Spark Connect" :at [42 -4.5] :size [2 0.8 2] :color :slate
+           :details "Plans go over gRPC as Protocol Buffers and results come back as Arrow batches. The client needs no Spark runtime."}]
  :edges [{:from :repl :to :connect :color :blue :lane -0.45}
          {:from :connect :to :driver :color :slate :lane -0.45}]}
 ```

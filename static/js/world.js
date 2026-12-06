@@ -1,5 +1,5 @@
-// The 3D world behind a post: lights, ground, blocks with labels, edges with
-// travelling packets, and code panels, each revealed at its step.
+// The 3D world behind a post: lights, ground, meshes with labels, edges with
+// travelling payloads, and code panels, each revealed at its step.
 import * as THREE from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { CSS3DObject } from 'three/addons/renderers/CSS3DRenderer.js';
@@ -7,9 +7,9 @@ import { SVGLoader } from 'three/addons/loaders/SVGLoader.js';
 
 // Unit vector from the scene toward the camera: AZIMUTH round from +z toward
 // +x, and ELEVATION up from the ground. At 45° round it would be a true
-// isometric view, where the +x and +z sides of a block look alike. Turning
+// isometric view, where the +x and +z sides of a box look alike. Turning
 // toward +z makes those sides the front, so text on them (upright-left panels
-// and SVG nodes) reads left to right with a gentle slope.
+// and SVG meshes) reads left to right with a gentle slope.
 const AZIMUTH = THREE.MathUtils.degToRad(20);
 const ELEVATION = THREE.MathUtils.degToRad(35.26);
 export const TO_CAMERA = new THREE.Vector3(
@@ -17,8 +17,8 @@ export const TO_CAMERA = new THREE.Vector3(
 
 const cssVar = (el, name) => getComputedStyle(el).getPropertyValue(name).trim();
 
-// The eight corners of a block.
-function blockCorners({ at, size: [w, h, d] }) {
+// The eight corners of a mesh, with room above it for a label.
+function meshCorners({ at, size: [w, h, d] }) {
   const out = [];
   for (const dx of [-w / 2, w / 2]) for (const y of [0, h + 0.6]) for (const dz of [-d / 2, d / 2])
     out.push(new THREE.Vector3(at[0] + dx, y, at[1] + dz));
@@ -47,13 +47,13 @@ function inside(pt, poly) {
   return hit;
 }
 
-// Fills `group` with the SVG at `n.src`, each filled path extruded in its own
-// colour and fitted inside the node's size. `n.tilt` lays it flat (facing up)
+// Fills `group` with the SVG at `m.src`, each filled path extruded in its own
+// colour and fitted inside the mesh's size. `m.tilt` lays it flat (facing up)
 // or stands it facing +z (upright-left) or +x (upright-right). A path drawn
 // over earlier ones stands taller than them, so a background shape becomes a
 // lower plate.
-function loadLogo(group, n) {
-  const [w, h, d] = n.size;
+function loadSvg(group, m) {
+  const [w, h, d] = m.size;
   // [plane width, plane height, extrusion depth, rotation, offset] per tilt.
   // The extrusion grows along the inner group's +z.
   const fits = {
@@ -61,8 +61,8 @@ function loadLogo(group, n) {
     'upright-left':  [w, h, d, new THREE.Euler(0, 0, 0), [0, h / 2, -d / 2]],
     'upright-right': [d, h, w, new THREE.Euler(0, Math.PI / 2, 0), [-w / 2, h / 2, 0]],
   };
-  const [pw, ph, depth, rotation, offset] = fits[n.tilt] ?? fits.flat;
-  new SVGLoader().load(n.src, ({ paths }) => {
+  const [pw, ph, depth, rotation, offset] = fits[m.tilt] ?? fits.flat;
+  new SVGLoader().load(m.src, ({ paths }) => {
     const filled = paths
       .filter((p) => p.userData.style.fill && p.userData.style.fill !== 'none')
       .map((p) => ({ color: p.color, shapes: p.toShapes() }))
@@ -91,38 +91,37 @@ function loadLogo(group, n) {
   });
 }
 
-// A block: a box, cylinder or extruded SVG, with an HTML label if the node has one.
-function makeBlock(n) {
-  const [w, h, d] = n.size;
-  let block;
-  if (n.shape === 'svg') {
-    block = new THREE.Group();
-    loadLogo(block, n);
+// A mesh defined by a post: a box, cylinder or extruded SVG standing on y = 0,
+// with an HTML label if it has one.
+function makeMesh(m) {
+  const [w, h, d] = m.size;
+  let mesh;
+  if (m.shape === 'svg') {
+    mesh = new THREE.Group();
+    loadSvg(mesh, m);
   } else {
-    const geo = n.shape === 'cylinder'
+    const geo = m.shape === 'cylinder'
       ? new THREE.CylinderGeometry(w / 2, w / 2, h, 40)
       : new THREE.BoxGeometry(w, h, d);
     geo.translate(0, h / 2, 0); // sit on the ground, so scaling y grows it upward
-    block = solid(geo, n.color);
+    mesh = solid(geo, m.color);
   }
-  block.position.set(n.at[0], 0, n.at[1]);
-  block.userData.node = n;
-  if (n.label) {
+  if (m.label) {
     const el = document.createElement('div');
     el.className = 'c-scene__label';
-    el.textContent = n.label;
+    el.textContent = m.label;
     const label = new CSS2DObject(el);
     label.position.set(0, h + 0.35, 0);
     label.center.set(0.5, 1);
-    block.add(label);
-    block.userData.label = el;
+    mesh.add(label);
+    mesh.userData.label = el;
   }
-  return block;
+  return mesh;
 }
 
-// Brightens every mesh of a block, or restores its colours.
-function tint(block, on) {
-  block.traverse((o) => {
+// Brightens a mesh, or restores its colours.
+function tint(mesh, on) {
+  mesh.traverse((o) => {
     if (o.isMesh && o.userData.base) {
       o.material.color.copy(o.userData.base);
       if (on) o.material.color.offsetHSL(0, 0, 0.1);
@@ -130,8 +129,8 @@ function tint(block, on) {
   });
 }
 
-// An edge: an L-shaped track on the ground from one block to another, with
-// packets travelling along it.
+// An edge: an L-shaped track on the ground from one mesh to another, with
+// copies of its payload, if it has one, travelling along it.
 function makeFlow(e, from, to) {
   const y = 0.04, midX = (from.x + to.x) / 2;
   const pts = [[from.x, from.z], [midX, from.z], [midX, to.z], [to.x, to.z]]
@@ -148,31 +147,29 @@ function makeFlow(e, from, to) {
     group.add(track);
   }
   const length = path.getLength();
-  const pGeo = e.packet === 'batch' ? new THREE.BoxGeometry(0.5, 0.28, 0.36) : new THREE.BoxGeometry(0.3, 0.3, 0.3);
-  const pMat = new THREE.MeshLambertMaterial({ color: e.color });
-  const count = Math.max(2, Math.round(length / 2.2));
-  const packets = [];
+  const count = e.payload ? Math.max(2, Math.round(length / 2.2)) : 0;
+  const payloads = [];
   for (let i = 0; i < count; i++) {
-    const p = new THREE.Mesh(pGeo, pMat);
-    p.castShadow = true;
+    const p = makeMesh(e.payload);
+    p.userData.label?.classList.add('is-on');
     p.userData.offset = i / count;
     group.add(p);
-    packets.push(p);
+    payloads.push(p);
   }
   group.visible = false;
-  return { edge: e, path, group, packets, speed: 0.72 / length };
+  return { edge: e, path, group, payloads, speed: e.speed / length };
 }
 
 // A code panel: the HTML element placed in 3D, over a dark slab that casts a
 // shadow. The WebGL canvas sits above the HTML layer, so the panel's area is
-// drawn as a transparent "hole" that blocks in front of it can still cover.
+// drawn as a transparent "hole" that meshes in front of it can still cover.
 function makePanel({ el, at, width, tilt }, slabColor) {
   const scale = width / el.offsetWidth; // measure before CSS3DObject restyles the element
   const height = el.offsetHeight * scale;
   const holder = new THREE.Group();
   holder.position.fromArray(at);
   // A panel faces the direction it looks at. upright-left and upright-right
-  // face +z and +x, the sides of a block seen on the left and right of the screen.
+  // face +z and +x, the sides of a box seen on the left and right of the screen.
   const facing = {
     upright:         new THREE.Vector3(TO_CAMERA.x, 0, TO_CAMERA.z),
     'upright-left':  new THREE.Vector3(0, 0, 1),
@@ -196,22 +193,24 @@ function makePanel({ el, at, width, tilt }, slabColor) {
   return { holder, corners };
 }
 
-// Builds `spec` ({nodes, edges}) and `panels` ([{id, el, at, width, tilt,
+// Builds `spec` ({meshes, edges}) and `panels` ([{id, el, at, width, tilt,
 // step}], where `el` is in the document at its in-scene size) into `scene`.
 // `themeEl` supplies the colour tokens.
 export function buildWorld(scene, spec, panels, themeEl) {
   const corners = {}; // id → points the camera frames for it
   const growers = []; // things that grow in at a step: {object, step, grow, apply}
-  const blocks = [];
+  const meshes = [];
   const byId = {};
 
-  for (const n of spec.nodes) {
-    const mesh = makeBlock(n);
+  for (const m of spec.meshes) {
+    const mesh = makeMesh(m);
+    mesh.position.set(m.at[0], 0, m.at[1]);
+    mesh.userData.spec = m;
     scene.add(mesh);
-    byId[n.id] = mesh;
-    blocks.push(mesh);
-    corners[n.id] = blockCorners(n);
-    growers.push({ object: mesh, step: n.step, grow: 0, apply(g) {
+    byId[m.id] = mesh;
+    meshes.push(mesh);
+    corners[m.id] = meshCorners(m);
+    growers.push({ object: mesh, step: m.step, grow: 0, apply(g) {
       mesh.scale.y = Math.max(g, 0.001);
       mesh.userData.label?.classList.toggle('is-on', g > 0.9);
     } });
@@ -255,7 +254,7 @@ export function buildWorld(scene, spec, panels, themeEl) {
 
   let t = 0;
   // Advances animations by `dt` seconds toward `step`. With `still`, everything
-  // snaps to its final state and packets stay hidden.
+  // snaps to its final state and payloads stay hidden.
   function update(step, dt, still) {
     // The first frame's timestamp can predate the caller's timer, giving a
     // negative delta; a long pause gives a huge one.
@@ -269,36 +268,36 @@ export function buildWorld(scene, spec, panels, themeEl) {
     }
     for (const f of flows) {
       f.group.visible = f.edge.step <= step;
-      // Packets run on the edges introduced at this step, and on every edge at the final step.
+      // Payloads run on the edges introduced at this step, and on every edge at the final step.
       const running = !still && (f.edge.step === step || step >= lastEdgeStep);
-      for (const p of f.packets) {
+      for (const p of f.payloads) {
         p.visible = running;
         const pos = f.path.getPointAt((p.userData.offset + t * f.speed) % 1);
-        p.position.set(pos.x, 0.2, pos.z);
+        p.position.set(pos.x, 0.05, pos.z); // resting on the track
       }
     }
   }
 
-  // The visible block under a pointer event, if any.
+  // The visible mesh under a pointer event, if any.
   const ray = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
   function pick(ev, canvas, camera) {
     const r = canvas.getBoundingClientRect();
     ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, camera);
-    const hit = ray.intersectObjects(blocks.filter((b) => b.scale.y > 0.5), true).find((i) => i.object.isMesh);
-    let block = hit?.object;
-    while (block && !block.userData.node) block = block.parent;
-    return block;
+    const hit = ray.intersectObjects(meshes.filter((m) => m.scale.y > 0.5), true).find((i) => i.object.isMesh);
+    let mesh = hit?.object;
+    while (mesh && !mesh.userData.spec) mesh = mesh.parent;
+    return mesh;
   }
 
   return { corners, all, center, update, pick };
 }
 
-// Opens the details dialog for a block. Its body is the <template
-// data-node="id"> inside `container`, rendered from Markdown at build time.
+// Opens the details dialog for a mesh. Its body is the <template
+// data-mesh="id"> inside `container`, rendered from Markdown at build time.
 let dialog;
-function openDetails(container, node) {
+function openDetails(container, spec) {
   if (!dialog) {
     dialog = document.createElement('dialog');
     dialog.className = 'c-scene-dialog';
@@ -307,20 +306,20 @@ function openDetails(container, node) {
     dialog.addEventListener('click', (ev) => { if (ev.target === dialog) dialog.close(); });
     document.body.append(dialog);
   }
-  dialog.querySelector('.c-scene-dialog__title').textContent = node.label;
-  const template = container.querySelector(`template[data-node="${CSS.escape(node.id)}"]`);
+  dialog.querySelector('.c-scene-dialog__title').textContent = spec.label;
+  const template = container.querySelector(`template[data-mesh="${CSS.escape(spec.id)}"]`);
   dialog.querySelector('.c-scene-dialog__body').replaceChildren(template ? template.content.cloneNode(true) : '');
   dialog.showModal();
 }
 
-// A click (not a drag) on a block opens its details; hovering highlights it.
+// A click (not a drag) on a mesh opens its details; hovering highlights it.
 export function wirePicking(world, canvas, camera, container, onPointing) {
   let down = null, hovered = null;
   canvas.addEventListener('pointerdown', (ev) => { down = [ev.clientX, ev.clientY]; });
   canvas.addEventListener('pointerup', (ev) => {
     if (!down || Math.hypot(ev.clientX - down[0], ev.clientY - down[1]) > 5) return;
     const mesh = world.pick(ev, canvas, camera);
-    if (mesh) openDetails(container, mesh.userData.node);
+    if (mesh) openDetails(container, mesh.userData.spec);
   });
   canvas.addEventListener('pointermove', (ev) => {
     const mesh = ev.buttons ? null : world.pick(ev, canvas, camera);

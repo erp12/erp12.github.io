@@ -49,7 +49,7 @@ Each post is a directory, `content/posts/<slug>/`, which becomes `/posts/<slug>/
 
 A `clojure :shot` fence starts a new section. Everything after it, up to the next shot, is that section's text. The text before the first shot, under the post's title, opens the post.
 
-The scene builds up one section at a time. Each section is a step: blocks, edges and panels appear in the section that defines them and stay for the rest of the post. A section adds blocks and edges with a `clojure :scene` fence, anywhere in its text, and panels with code fences tagged `:panel`. Positions are grid units on the ground.
+The scene builds up one section at a time. Each section is a step: meshes, edges and panels appear in the section that defines them and stay for the rest of the post. A section adds meshes and edges with a `clojure :scene` fence, anywhere in its text, and panels with code fences tagged `:panel`. Positions are grid units on the ground.
 
 ````markdown
 ```clojure :shot
@@ -59,10 +59,12 @@ The scene builds up one section at a time. Each section is a step: blocks, edges
 ## Reading the files
 
 ```clojure :scene
-{:nodes [{:id :client :label "Clojure client" :at [0 0] :size [2.2 1 2.2] :color :blue
-          :details "Markdown shown in a dialog when the block is clicked."}
-         {:id :store :label "Object storage" :shape :cylinder :at [15 0] :size [2.2 1.4 2.2] :color :green}]
- :edges [{:from :client :to :store :color :blue :lane -0.45 :packet :batch}]}
+{:meshes [{:id :client :label "Clojure client" :at [0 0] :size [2.2 1 2.2] :color :blue
+           :details "Markdown shown in a dialog when the mesh is clicked."}
+          {:id :store :label "Object storage" :shape :cylinder :at [15 0] :size [2.2 1.4 2.2] :color :green}]
+ :edges [{:from :client :to :store :color :blue :lane -0.45}
+         {:from :store :to :client :color :green :lane 0.45 :speed 1.5
+          :payload {:shape :cylinder :size [0.5 0.25 0.5]}}]}
 ```
 
 ```clojure :panel query :at [-3.5 2.4 2] :width 7
@@ -72,7 +74,7 @@ The scene builds up one section at a time. Each section is a step: blocks, edges
 
 ### Shots
 
-- `:focus`: the node and panel ids for the camera to frame. Empty frames the whole scene.
+- `:focus`: the mesh and panel ids for the camera to frame. Empty frames the whole scene.
 - `:text`: where the text sits: `:left`, `:right` or `:bottom`.
 - `:zoom`: multiplies the framing zoom for this shot only.
 
@@ -80,11 +82,12 @@ Options a shot leaves out carry over from the shot before. The build warns about
 
 ### The scene
 
-A `clojure :scene` fence holds a map of `:nodes` and `:edges`. Both kinds of fence hold EDN and are tagged `clojure` so that editors and GitHub highlight them. A section can have several, and ids are unique across the post.
+A `clojure :scene` fence holds a map of `:meshes` and `:edges`. Both kinds of fence hold EDN and are tagged `clojure` so that editors and GitHub highlight them. A section can have several, and ids are unique across the post.
 
-- **Nodes:** `:label` is the text shown above the block; a node without one has no label. `:at [x z]` is the centre, `:size [width height depth]`, `:shape` is `:box` (default), `:cylinder` or `:svg`. An `:svg` node extrudes the SVG file named by `:src` (next to `index.md`), each filled path in its own colour, fitted inside `:size`. A path drawn over earlier ones stands taller, so a background shape becomes a lower plate. Its `:tilt` lays it `:flat` (default, extruded upward) or stands it `:upright-left` or `:upright-right`, like a panel. `:color` is a palette keyword (`:blue :orange :violet :green :sand :red :slate`, see `src/blog/scene.clj`) or a CSS colour. `:details` is Markdown shown in a dialog when the block is clicked.
-- **Edges** run along the ground in an L shape with packets travelling from `:from` to `:to`, which must be nodes in the same section or an earlier one. Packets run on the edges a section adds, and on every edge from the section that adds the last edges onward. `:lane` shifts an edge sideways to separate parallel ones, and `:packet :batch` draws flatter packets.
-- **Panels** show a code block inside the scene. Tag the code fence with `:panel` and an id, and place it with options on the same fence: `:at [x y z]` is the panel's centre, `:width` its width (default 6; the height follows the content), and `:tilt` is `facing` (square to the camera, the default), `upright` (standing, turned toward the camera), `upright-left` or `upright-right` (standing along the grid lines, like the left or right side of a block) or `flat`. The camera sees the left sides of blocks most directly, so `upright-left` is the orientation for text, both on panels and on SVG nodes. Write the id and the tilt without a colon, as in `:panel plan :tilt upright-left`, because a keyword after an option reads as a flag of its own.
+- **Meshes** are the solid objects in the scene. `:label` is the text shown above the mesh; a mesh without one has no label. `:at [x z]` is the centre, `:size [width height depth]`, `:shape` is `:box` (default), `:cylinder` or `:svg`. An `:svg` mesh extrudes the SVG file named by `:src` (next to `index.md`), each filled path in its own colour, fitted inside `:size`. A path drawn over earlier ones stands taller, so a background shape becomes a lower plate. Its `:tilt` lays it `:flat` (default, extruded upward) or stands it `:upright-left` or `:upright-right`, like a panel. `:color` is a palette keyword (`:blue :orange :violet :green :sand :red :slate`, see `src/blog/scene.clj`) or a CSS colour. `:details` is Markdown shown in a dialog when the mesh is clicked.
+- **Edges** run along the ground in an L shape from `:from` to `:to`, which must be meshes in the same section or an earlier one. `:color` is the colour of the track, and `:lane` shifts an edge sideways to separate parallel ones.
+- **Payloads** travel along an edge from `:from` to `:to`. They move on the edges a section adds, and on every edge from the section that adds the last edges onward. An edge's `:payload` is the mesh that travels, written like any other mesh but without `:id`, `:at` or `:details`. It defaults to a small cube (`:size [0.3 0.3 0.3]`) in the edge's colour. `:payload false` leaves only the track. The edge's `:speed` is how far payloads move each second, in grid units (default 0.72).
+- **Panels** show a code block inside the scene. Tag the code fence with `:panel` and an id, and place it with options on the same fence: `:at [x y z]` is the panel's centre, `:width` its width (default 6; the height follows the content), and `:tilt` is `facing` (square to the camera, the default), `upright` (standing, turned toward the camera), `upright-left` or `upright-right` (standing along the grid lines, like the left or right side of a box) or `flat`. The camera sees the left sides of boxes most directly, so `upright-left` is the orientation for text, both on panels and on SVG meshes. Write the id and the tilt without a colon, as in `:panel plan :tilt upright-left`, because a keyword after an option reads as a flag of its own.
 
 ### Code fences
 
@@ -98,7 +101,7 @@ A `clojure :scene` fence holds a map of `:nodes` and `:edges`. Both kinds of fen
 | ` ```output ` | Hand-written output for the fence directly above it, labelled *illustrative*. |
 | ` ```output :edn ` | The same, as an EDN value such as `{:kind :dataframe :columns […] :rows […]}`. |
 | ` ```clojure :shot ` | Starts a section; see above. |
-| ` ```clojure :scene ` | Adds blocks and edges to the scene in this section; see above. |
+| ` ```clojure :scene ` | Adds meshes and edges to the scene in this section; see above. |
 
 Options after the language are read as EDN: a keyword followed by a value is an option, and a bare keyword is a flag. `:title "deps.edn"` replaces the language label in the block's header. Options that aren't valid EDN fail the build.
 

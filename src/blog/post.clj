@@ -74,7 +74,7 @@
                    (str "A shot focuses on " id ", which "
                         (if defined-at
                           "a later section defines"
-                          "isn't a node in a ```clojure :scene fence or a panel code block"))))]
+                          "isn't a mesh in a ```clojure :scene fence or a panel code block"))))]
       (markdown/warn! msg))
     (layouts/html-page
      site
