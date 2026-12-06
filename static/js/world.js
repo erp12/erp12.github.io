@@ -1,5 +1,5 @@
 // The 3D world behind a post: lights, ground, meshes with labels, edges with
-// travelling packets, and code panels, each revealed at its step.
+// travelling payloads, and code panels, each revealed at its step.
 import * as THREE from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { CSS3DObject } from 'three/addons/renderers/CSS3DRenderer.js';
@@ -130,7 +130,7 @@ function tint(mesh, on) {
 }
 
 // An edge: an L-shaped track on the ground from one mesh to another, with
-// copies of its packet, if it has one, travelling along it.
+// copies of its payload, if it has one, travelling along it.
 function makeFlow(e, from, to) {
   const y = 0.04, midX = (from.x + to.x) / 2;
   const pts = [[from.x, from.z], [midX, from.z], [midX, to.z], [to.x, to.z]]
@@ -147,17 +147,17 @@ function makeFlow(e, from, to) {
     group.add(track);
   }
   const length = path.getLength();
-  const count = e.packet ? Math.max(2, Math.round(length / 2.2)) : 0;
-  const packets = [];
+  const count = e.payload ? Math.max(2, Math.round(length / 2.2)) : 0;
+  const payloads = [];
   for (let i = 0; i < count; i++) {
-    const p = makeMesh(e.packet);
+    const p = makeMesh(e.payload);
     p.userData.label?.classList.add('is-on');
     p.userData.offset = i / count;
     group.add(p);
-    packets.push(p);
+    payloads.push(p);
   }
   group.visible = false;
-  return { edge: e, path, group, packets, speed: e.speed / length };
+  return { edge: e, path, group, payloads, speed: e.speed / length };
 }
 
 // A code panel: the HTML element placed in 3D, over a dark slab that casts a
@@ -254,7 +254,7 @@ export function buildWorld(scene, spec, panels, themeEl) {
 
   let t = 0;
   // Advances animations by `dt` seconds toward `step`. With `still`, everything
-  // snaps to its final state and packets stay hidden.
+  // snaps to its final state and payloads stay hidden.
   function update(step, dt, still) {
     // The first frame's timestamp can predate the caller's timer, giving a
     // negative delta; a long pause gives a huge one.
@@ -268,9 +268,9 @@ export function buildWorld(scene, spec, panels, themeEl) {
     }
     for (const f of flows) {
       f.group.visible = f.edge.step <= step;
-      // Packets run on the edges introduced at this step, and on every edge at the final step.
+      // Payloads run on the edges introduced at this step, and on every edge at the final step.
       const running = !still && (f.edge.step === step || step >= lastEdgeStep);
-      for (const p of f.packets) {
+      for (const p of f.payloads) {
         p.visible = running;
         const pos = f.path.getPointAt((p.userData.offset + t * f.speed) % 1);
         p.position.set(pos.x, 0.05, pos.z); // resting on the track

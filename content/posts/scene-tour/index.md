@@ -91,7 +91,7 @@ The driver splits the work into tasks. Each executor reads only the Parquet file
 ```
 
 ```clojure :scene
-{:edges [{:from :server :to :client :color :violet :lane 0.45 :packet {:size [0.5 0.28 0.36]}}]}
+{:edges [{:from :server :to :client :color :violet :lane 0.45 :payload {:size [0.5 0.28 0.36]}}]}
 ```
 
 ## Results stream back

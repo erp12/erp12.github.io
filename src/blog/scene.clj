@@ -39,23 +39,23 @@
         (assoc mesh :src (str url src)))))
 
 (defn- resolve-edge
-  "Checks an edge's :packet and :speed and fills in what they leave out. The
-  result's :packet is a mesh, or nil for an edge with `:packet false`."
-  [{:keys [path] :as post} {:keys [from to color packet speed] :or {packet {} speed 0.72} :as edge}]
+  "Checks an edge's :payload and :speed and fills in what they leave out. The
+  result's :payload is a mesh, or nil for an edge with `:payload false`."
+  [{:keys [path] :as post} {:keys [from to color payload speed] :or {payload {} speed 0.72} :as edge}]
   (let [what  (str "the edge from " from " to " to)
         fail! #(throw (ex-info (str path ": " what " " %) {:edge edge}))]
-    (when-not (or (false? packet) (map? packet))
-      (fail! (str "has :packet " (pr-str packet) ", but :packet is a mesh, such as "
-                  "{:shape :cylinder :size [0.4 0.2 0.4]}, or false for no packets")))
-    (when-let [ks (and packet (seq (filter packet [:id :at :details])))]
-      (fail! (str "has a :packet with " (str/join ", " ks) ", which packets don't take")))
+    (when-not (or (false? payload) (map? payload))
+      (fail! (str "has :payload " (pr-str payload) ", but :payload is a mesh, such as "
+                  "{:shape :cylinder :size [0.4 0.2 0.4]}, or false for no payloads")))
+    (when-let [ks (and payload (seq (filter payload [:id :at :details])))]
+      (fail! (str "has a :payload with " (str/join ", " ks) ", which payloads don't take")))
     (when-not (and (number? speed) (pos? speed))
-      (fail! (str "has :speed " (pr-str speed) ", but :speed is a positive number. Use :packet false for no packets")))
+      (fail! (str "has :speed " (pr-str speed) ", but :speed is a positive number. Use :payload false for no payloads")))
     (assoc edge
            :speed speed
-           :packet (when packet
-                     (resolve-svg post (str "the packet of " what)
-                                  (merge {:size [0.3 0.3 0.3] :color color} packet))))))
+           :payload (when payload
+                      (resolve-svg post (str "the payload of " what)
+                                   (merge {:size [0.3 0.3 0.3] :color color} payload))))))
 
 (defn world
   "The post's scene from its `sections` (see blog.markdown/sections): the
@@ -105,9 +105,9 @@
 (defn- world-data [{:keys [meshes edges panels]}]
   {:meshes (for [{:keys [id at step] :as mesh} meshes]
              (assoc (mesh-data mesh) :id (name id) :at at :step step))
-   :edges  (for [{:keys [from to step lane packet speed] :as e} edges]
+   :edges  (for [{:keys [from to step lane payload speed] :as e} edges]
              {:from (name from) :to (name to) :step step :lane (or lane 0) :color (color (:color e))
-              :packet (some-> packet mesh-data) :speed speed})
+              :payload (some-> payload mesh-data) :speed speed})
    :panels (into {} (for [{:keys [id at width tilt step]} panels]
                       [(name id) {:at at :width (or width 6) :tilt (name (or tilt :facing)) :step (or step 0)}]))})
 
