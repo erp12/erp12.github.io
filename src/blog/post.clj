@@ -1,6 +1,6 @@
 (ns blog.post
   "The post page: the post's text in sections over its 3D scene. Each section
-  starts at a ```shot fence that says what the camera frames and where the
+  starts at a ```clojure :shot fence that says what the camera frames and where the
   text sits. The section's position is the scene's step."
   (:require [blog.layouts :as layouts]
             [blog.markdown :as markdown]
@@ -74,7 +74,7 @@
                    (str "A shot focuses on " id ", which "
                         (if defined-at
                           "a later section defines"
-                          "isn't a node in a ```scene fence or a panel code block"))))]
+                          "isn't a node in a ```clojure :scene fence or a panel code block"))))]
       (markdown/warn! msg))
     (layouts/html-page
      site

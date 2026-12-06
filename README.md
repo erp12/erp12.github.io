@@ -28,7 +28,7 @@ To see what's installed and what's missing (including the optional `bb examples`
 
 Each post is a directory, `content/posts/<slug>/`, which becomes `/posts/<slug>/`. It contains:
 
-- `index.md`: EDN front matter, then Markdown split into sections by `shot` fences, with the 3D scene defined in `scene` fences along the way.
+- `index.md`: EDN front matter, then Markdown split into sections by `clojure :shot` fences, with the 3D scene defined in `clojure :scene` fences along the way.
 - `outputs.edn`: captured example output, written by `bb examples`. Commit it.
 - Any other files (images, downloads), copied next to the page as they are.
 
@@ -47,18 +47,18 @@ Each post is a directory, `content/posts/<slug>/`, which becomes `/posts/<slug>/
 
 ### Sections and steps
 
-A `shot` fence starts a new section. Everything after it, up to the next shot, is that section's text. The text before the first shot, under the post's title, opens the post.
+A `clojure :shot` fence starts a new section. Everything after it, up to the next shot, is that section's text. The text before the first shot, under the post's title, opens the post.
 
-The scene builds up one section at a time. Each section is a step: blocks, edges and panels appear in the section that defines them and stay for the rest of the post. A section adds blocks and edges with a `scene` fence, anywhere in its text, and panels with code fences tagged `:panel`. Positions are grid units on the ground.
+The scene builds up one section at a time. Each section is a step: blocks, edges and panels appear in the section that defines them and stay for the rest of the post. A section adds blocks and edges with a `clojure :scene` fence, anywhere in its text, and panels with code fences tagged `:panel`. Positions are grid units on the ground.
 
 ````markdown
-```shot
+```clojure :shot
 {:focus [:client :store :query] :text :left}
 ```
 
 ## Reading the files
 
-```scene
+```clojure :scene
 {:nodes [{:id :client :label "Clojure client" :at [0 0] :size [2.2 1 2.2] :color :blue
           :details "Markdown shown in a dialog when the block is clicked."}
          {:id :store :label "Object storage" :shape :cylinder :at [15 0] :size [2.2 1.4 2.2] :color :green}]
@@ -80,7 +80,7 @@ Options a shot leaves out carry over from the shot before. The build warns about
 
 ### The scene
 
-A `scene` fence holds a map of `:nodes` and `:edges`. A section can have several, and ids are unique across the post.
+A `clojure :scene` fence holds a map of `:nodes` and `:edges`. Both kinds of fence hold EDN and are tagged `clojure` so that editors and GitHub highlight them. A section can have several, and ids are unique across the post.
 
 - **Nodes:** `:at [x z]` is the centre, `:size [width height depth]`, `:shape` is `:box` (default), `:cylinder` or `:svg`. An `:svg` node extrudes the SVG file named by `:src` (next to `index.md`), each filled path in its own colour, fitted inside `:size`. A path drawn over earlier ones stands taller, so a background shape becomes a lower plate. Its `:tilt` lays it `:flat` (default, extruded upward) or stands it `:upright-left` or `:upright-right`, like a panel. `:color` is a palette keyword (`:blue :orange :violet :green :sand :red :slate`, see `src/blog/scene.clj`) or a CSS colour. `:details` is Markdown shown in a dialog when the block is clicked.
 - **Edges** run along the ground in an L shape with packets travelling from `:from` to `:to`, which must be nodes in the same section or an earlier one. Packets run on the edges a section adds, and on every edge from the section that adds the last edges onward. `:lane` shifts an edge sideways to separate parallel ones, and `:packet :batch` draws flatter packets.
@@ -97,8 +97,8 @@ A `scene` fence holds a map of `:nodes` and `:edges`. A section can have several
 | ` ```clojure :panel query :at [x y z] ` | Shown on panel `query` in the scene (and kept in the text for screen readers). |
 | ` ```output ` | Hand-written output for the fence directly above it, labelled *illustrative*. |
 | ` ```output :edn ` | The same, as an EDN value such as `{:kind :dataframe :columns […] :rows […]}`. |
-| ` ```shot ` | Starts a section; see above. |
-| ` ```scene ` | Adds blocks and edges to the scene in this section; see above. |
+| ` ```clojure :shot ` | Starts a section; see above. |
+| ` ```clojure :scene ` | Adds blocks and edges to the scene in this section; see above. |
 
 Options after the language are read as EDN: a keyword followed by a value is an option, and a bare keyword is a flag. `:title "deps.edn"` replaces the language label in the block's header. Options that aren't valid EDN fail the build.
 

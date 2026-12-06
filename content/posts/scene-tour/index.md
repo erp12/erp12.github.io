@@ -4,7 +4,7 @@
  :tags    ["clark" "meta"]
  :draft   true}
 
-```scene
+```clojure :scene
 {:nodes [{:id :client :label "Clojure client" :at [0 0] :size [2.2 1 2.2] :color :blue
           :details "Clark in your REPL. It builds an **unresolved logical plan** as Clojure data and sends it to the server."}
          {:id :server :label "Spark Connect server" :at [6 0] :size [2.4 1.8 2.4] :color :orange
@@ -13,7 +13,7 @@
 
 Every post on this blog is told over one 3D scene. As you scroll, the camera moves to the part of the scene the text is talking about, and the code lives in the scene too. Click any block for details, or press **Present** to step through it like a talk. The Clark calls are placeholders.
 
-```shot
+```clojure :shot
 {:focus [:client :query] :text :left}
 ```
 
@@ -31,11 +31,11 @@ Everything starts in the REPL. You describe the query as a chain of transformati
     (clark/show 5))
 ```
 
-```shot
+```clojure :shot
 {:focus [:client :server] :text :right}
 ```
 
-```scene
+```clojure :scene
 {:edges [{:from :client :to :server :color :blue :lane -0.45}]}
 ```
 
@@ -43,7 +43,7 @@ Everything starts in the REPL. You describe the query as a chain of transformati
 
 When you ask for results, Clark turns the recorded chain into an **unresolved logical plan**. It's a protobuf message describing the query, not code. The client sends it to the Spark Connect server over gRPC, so the client never needs a JVM on the cluster.
 
-```shot
+```clojure :shot
 {:focus [:server :plan] :text :left}
 ```
 
@@ -61,11 +61,11 @@ HashAggregate(keys=[country], functions=[count(name)])
             PushedFilters: [GreaterThan(population,1000000)]
 ```
 
-```shot
+```clojure :shot
 {:focus [:server :e1 :e2 :e3 :store] :text :bottom}
 ```
 
-```scene
+```clojure :scene
 {:nodes [{:id :e1 :label "Executor" :at [10.5 -3] :size [1.4 0.8 1.4] :color :violet
           :details "A JVM on a worker node that runs tasks for one stage at a time."}
          {:id :e2 :label "Executor" :at [10.5 0] :size [1.4 0.8 1.4] :color :violet
@@ -86,11 +86,11 @@ HashAggregate(keys=[country], functions=[count(name)])
 
 The driver splits the work into tasks. Each executor reads only the Parquet files for its partitions, filters and partially counts them, then shuffles the partial counts so each country ends up on one executor.
 
-```shot
+```clojure :shot
 {:focus [:client :result] :text :right}
 ```
 
-```scene
+```clojure :scene
 {:edges [{:from :server :to :client :color :violet :lane 0.45 :packet :batch}]}
 ```
 
@@ -110,7 +110,7 @@ The final counts come back to the client as Apache Arrow record batches, streame
 +-------------+------+
 ```
 
-```shot
+```clojure :shot
 {:focus [] :text :left}
 ```
 

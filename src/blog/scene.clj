@@ -1,5 +1,5 @@
 (ns blog.scene
-  "The 3D scene behind a post, gathered from the ```scene fences and panel
+  "The 3D scene behind a post, gathered from the ```clojure :scene fences and panel
   code blocks in its sections and written into the page for static/js/post.js."
   (:require [babashka.fs :as fs]
             [blog.markdown :as markdown]
@@ -39,14 +39,14 @@
 
 (defn world
   "The post's scene from its `sections` (see blog.markdown/sections): the
-  nodes and edges of each ```scene fence and each panel code block, at the
+  nodes and edges of each ```clojure :scene fence and each panel code block, at the
   step of the section that holds them, which is the section's position.
   Returns {:nodes :edges :panels :defined}, where :defined maps each id to its
   step."
   [{:keys [dir path] :as post} sections]
   (let [fail! #(throw (ex-info (str path ": " %1) %2))]
     (when (fs/exists? (fs/path dir "scene.edn"))
-      (fail! (str "scene.edn is no longer read. Move its nodes and edges into ```scene fences in the "
+      (fail! (str "scene.edn is no longer read. Move its nodes and edges into ```clojure :scene fences in the "
                   "sections where they appear, and each panel's :at, :width and :tilt onto its code fence.")
              {}))
     (reduce
