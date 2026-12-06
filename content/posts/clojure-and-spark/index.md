@@ -21,7 +21,7 @@ Clojure and Apache Spark both run on the JVM, but sharing a runtime isn't why th
 
 ```clojure :scene
 {:meshes [{:id :spark-data :label "DataFrame rows" :at [0 3] :size [2.4 0.9 2] :color :orange}
-          {:id :clj-data :label "Vector of maps" :shape :seq :at [-1.5 -3] :color :green
+          {:id :clj-data :label "Vector of maps" :shape :seq :at [-2.2 -3] :color :green
            :entries [{:shape :map :color :blue
                       :entries [[{:shape :cylinder :color :violet} {:size [0.8 0.3 0.5] :color :violet}]
                                 [{:shape :cylinder :color :sand} {:size [1 0.3 0.5] :color :sand}]]}
@@ -32,7 +32,7 @@ Clojure and Apache Spark both run on the JVM, but sharing a runtime isn't why th
                      {:shape :map :color :blue
                       :entries [[{:shape :cylinder :color :violet} {:size [0.7 0.3 0.5] :color :violet}]
                                 [{:shape :cylinder :color :sand} {:size [0.9 0.3 0.5] :color :sand}]]}]
-           :details "Three cities, each a map in one vector. A cylinder is a key and the box beside it is its value. Keys of the same colour are the same key, and the middle map has one the others don't."}]}
+           :details "Three cities, each a map in one vector. A cylinder is a key, and its arrow points to its value. Keys of the same colour are the same key, and the middle map has one the others don't."}]}
 ```
 
 ```clojure :shot

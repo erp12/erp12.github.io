@@ -91,48 +91,80 @@ function loadSvg(group, m) {
   });
 }
 
-// A collection is a series of platforms, one under each entry.
+// Collections stand their entries on a series of platforms joined by a rail.
 const PLATFORM = 0.15; // height of a platform
-const MARGIN = 0.15;   // between what stands on a platform and its edges, and between a key and its value
-const GAP = 0.35;      // between platforms; wide enough to see past the platform in front, which hides 1.4 times its height
+const MARGIN = 0.15;   // between what stands on a platform and its edges
+const GAP = 0.4;       // between platforms; a platform hides the ground behind it for 1.4 times its height
+const RAIL = 0.1;      // height of a rail
+const ARROW = 0.6;     // from a key's platform to its value
 
-// Fills `group` with a collection. A seq's platforms run left to right. A
-// map's run back to front, each holding a key on the left and its value on the
-// right. Returns the collection's size and the meshes of its entries, with a
-// map's keys and values in one list.
-function fillCollection(group, m) {
-  const isMap = m.shape === 'map';
-  const contents = m.entries.map((e) => (isMap ? e : [e]).map((part) => makeMesh(part)));
-  const entries = contents.flat();
-  const largest = (meshes, axis) => Math.max(...meshes.map((e) => e.userData.size[axis]));
-  let footprints; // [width, depth] of each platform
-  if (isMap) {
-    const keyW = largest(contents.map(([k]) => k), 0), valueW = largest(contents.map(([, v]) => v), 0);
-    const w = keyW + valueW + 3 * MARGIN;
-    for (const [k, v] of contents) {
-      k.position.x = -w / 2 + MARGIN + keyW / 2;
-      v.position.x = -w / 2 + 2 * MARGIN + keyW + v.userData.size[0] / 2;
-    }
-    footprints = contents.map((pair) => [w, largest(pair, 2) + 2 * MARGIN]);
-  } else {
-    const d = largest(entries, 2) + 2 * MARGIN;
-    footprints = entries.map((e) => [e.userData.size[0] + 2 * MARGIN, d]);
-  }
-  const along = isMap ? 1 : 0; // the side of a footprint that the series runs along
-  const length = footprints.reduce((sum, f) => sum + f[along], GAP * (footprints.length - 1));
-  let edge = -length / 2;
-  footprints.forEach(([w, d], i) => {
-    const platform = solid(new THREE.BoxGeometry(w, PLATFORM, d).translate(0, PLATFORM / 2, 0), m.color);
-    platform.receiveShadow = true;
-    platform.position[isMap ? 'z' : 'x'] = edge + footprints[i][along] / 2;
-    edge += footprints[i][along] + GAP;
-    for (const e of contents[i]) e.position.y = PLATFORM;
-    platform.add(...contents[i]);
-    group.add(platform);
-  });
-  const [w, d] = footprints[0], h = PLATFORM + largest(entries, 1);
-  return { size: isMap ? [w, h, length] : [length, h, d], entries };
+const largest = (meshes, axis) => Math.max(...meshes.map((m) => m.userData.size[axis]));
+
+// The centres of spans of `lengths` laid end to end, GAP apart and centred on
+// 0, and the length of them all.
+function line(lengths) {
+  const length = lengths.reduce((a, b) => a + b, GAP * (lengths.length - 1));
+  let start = -length / 2;
+  const centres = lengths.map((l) => { start += l + GAP; return start - GAP - l / 2; });
+  return { centres, length };
 }
+
+// A box on the ground that shows the shadows of what stands on it.
+function slab([x, z], [w, h, d], color) {
+  const mesh = solid(new THREE.BoxGeometry(w, h, d).translate(0, h / 2, 0), color);
+  mesh.position.set(x, 0, z);
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+// An arrow on the ground from (x, z) to a key's value, pointing along +x.
+function makeArrow(x, z, color) {
+  const neck = ARROW - 0.28, shaft = 0.07, head = 0.2;
+  const shape = new THREE.Shape([[0, -shaft], [neck, -shaft], [neck, -head], [ARROW - 0.04, 0], [neck, head], [neck, shaft], [0, shaft]]
+    .map(([a, b]) => new THREE.Vector2(a, b)));
+  const arrow = solid(new THREE.ExtrudeGeometry(shape, { depth: RAIL, bevelEnabled: false }).rotateX(-Math.PI / 2), color);
+  arrow.position.set(x, 0, z);
+  return arrow;
+}
+
+// Each fills `group` with a collection whose platforms, rail and arrows are in
+// `m.color`, and returns its size and the meshes of its entries.
+const collections = {
+  // Platforms from left to right, with a rail through the middle.
+  seq(group, m) {
+    const entries = m.entries.map((e) => makeMesh(e));
+    const d = largest(entries, 2) + 2 * MARGIN;
+    const widths = entries.map((e) => e.userData.size[0] + 2 * MARGIN);
+    const { centres, length } = line(widths);
+    entries.forEach((e, i) => {
+      e.position.set(centres[i], PLATFORM, 0);
+      group.add(slab([centres[i], 0], [widths[i], PLATFORM, d], m.color), e);
+    });
+    const run = centres.at(-1) - centres[0];
+    if (run) group.add(slab([centres[0] + run / 2, 0], [run, RAIL, 0.3 * d], m.color));
+    return { size: [length, PLATFORM + largest(entries, 1), d], entries };
+  },
+  // A platform for each key, from back to front, and an arrow from it to the
+  // value on the ground beside it. The rail runs down the left side of the
+  // platforms, because the keys would hide one between them.
+  map(group, m) {
+    const pairs = m.entries.map((pair) => pair.map((e) => makeMesh(e)));
+    const keys = pairs.map(([k]) => k), values = pairs.map(([, v]) => v);
+    const railW = 0.2, keyW = largest(keys, 0) + 2 * MARGIN, w = railW + keyW + ARROW + largest(values, 0);
+    const keyD = (k) => k.userData.size[2] + 2 * MARGIN;
+    const { centres, length } = line(pairs.map(([k, v]) => Math.max(keyD(k), v.userData.size[2])));
+    const keyX = -w / 2 + railW, arrowX = keyX + keyW, valueX = arrowX + ARROW; // left sides
+    pairs.forEach(([k, v], i) => {
+      const z = centres[i];
+      k.position.set(keyX + keyW / 2, PLATFORM, z);
+      v.position.set(valueX + v.userData.size[0] / 2, 0, z);
+      group.add(slab([keyX + keyW / 2, z], [keyW, PLATFORM, keyD(k)], m.color), k, makeArrow(arrowX, z, m.color), v);
+    });
+    const back = centres[0] - keyD(keys[0]) / 2, front = centres.at(-1) + keyD(keys.at(-1)) / 2;
+    group.add(slab([keyX - railW / 2, (back + front) / 2], [railW, RAIL, front - back], m.color));
+    return { size: [w, Math.max(PLATFORM + largest(keys, 1), largest(values, 1)), length], entries: pairs.flat() };
+  },
+};
 
 // A mesh defined by a post: a box, cylinder, extruded SVG or collection
 // standing on y = 0, with an HTML label if it has one. Its userData holds its
@@ -141,7 +173,7 @@ function makeMesh(m) {
   let mesh, size = m.size, entries = [];
   if (m.entries) {
     mesh = new THREE.Group();
-    ({ size, entries } = fillCollection(mesh, m));
+    ({ size, entries } = collections[m.shape](mesh, m));
   } else if (m.shape === 'svg') {
     mesh = new THREE.Group();
     loadSvg(mesh, m);

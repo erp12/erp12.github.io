@@ -202,7 +202,7 @@ Each section starts with a `clojure :shot` fence naming what the camera frames a
 
 ## Data structures
 
-A mesh can hold other meshes. `:shape :seq` and `:shape :map` stand each of their `:entries` on a platform. Entries are meshes without a position, or `[key value]` pairs of them for a map. The platforms are arranged and sized to fit, and an entry can be another collection:
+A mesh can hold other meshes. `:shape :seq` draws its `:entries` as a chain, and `:shape :map` draws its keys along a rail with an arrow from each to its value. Entries are meshes without a position, or `[key value]` pairs of them for a map. They're arranged for you, and an entry can be another collection:
 
 ```clojure
 {:id :row :label "Map" :shape :map
