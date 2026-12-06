@@ -91,69 +91,88 @@ function loadSvg(group, m) {
   });
 }
 
-// Collections stand their entries on a series of platforms joined by a rail.
-const PLATFORM = 0.06; // height of platforms and rails; just enough to cover the track of an edge
-const MARGIN = 0.15;   // between what stands on a platform and its edges
-const GAP = 0.3;       // between platforms; wide enough for a map's rail to show behind the key in front
-const RAIL = 0.12;     // width of rails
+// Strokes outline regions and the boxes of collections. They lie flat, so the
+// camera's angle narrows them, and by more when they run along x. These are the
+// widths, across x and across z, that make both kinds look STROKE wide.
+const STROKE = 0.05;
+const STROKE_X = STROKE * Math.hypot(Math.sin(AZIMUTH), Math.cos(AZIMUTH) * Math.sin(ELEVATION)) / Math.sin(ELEVATION);
+const STROKE_Z = STROKE * Math.hypot(Math.cos(AZIMUTH), Math.sin(AZIMUTH) * Math.sin(ELEVATION)) / Math.sin(ELEVATION);
+
+const rect = (x0, x1, z0, z1) =>
+  new THREE.Shape([[x0, z0], [x1, z0], [x1, z1], [x0, z1]].map(([x, z]) => new THREE.Vector2(x, -z)));
+
+// The shape of the strokes around a table of boxes, whose columns meet at `xs`
+// and rows at `zs`.
+function strokes(xs, zs) {
+  const dx = STROKE_X / 2, dz = STROKE_Z / 2;
+  const shape = rect(xs[0] - dx, xs.at(-1) + dx, zs[0] - dz, zs.at(-1) + dz);
+  for (let i = 1; i < xs.length; i++) for (let j = 1; j < zs.length; j++)
+    shape.holes.push(rect(xs[i - 1] + dx, xs[i] - dx, zs[j - 1] + dz, zs[j] - dz));
+  return shape;
+}
+
+// Collections stand their entries in the boxes of a thin, see-through platform.
+const PLATFORM = 0.06; // its height; just enough for its strokes to cover the track of an edge
+const MARGIN = 0.18;   // between an entry and the edges of its box
 
 const largest = (meshes, axis) => Math.max(...meshes.map((m) => m.userData.size[axis]));
-const middle = ([a, b]) => (a + b) / 2;
+const middle = (a, b) => (a + b) / 2;
 
-// Lays `lengths` end to end, GAP apart and centred on 0. Returns the [start,
-// end] of each, and the length of them all.
-function line(lengths) {
-  const length = lengths.reduce((a, b) => a + b, GAP * (lengths.length - 1));
-  let start = -length / 2;
-  const spans = lengths.map((l) => { const span = [start, start + l]; start += l + GAP; return span; });
-  return { spans, length };
+// Where boxes of these `lengths` start and end when laid end to end, centred on 0.
+function ends(lengths) {
+  const out = [-lengths.reduce((a, b) => a + b) / 2];
+  for (const l of lengths) out.push(out.at(-1) + l);
+  return out;
 }
 
-// The outline of platforms at `spans` that are `width` across, joined by a rail
-// through their middles, as [along, across] points. Platforms and rail are one
-// outline, so no seams show between them.
-function chain(spans, width) {
-  const side = spans.flatMap(([a, b]) => [[a, RAIL / 2], [a, width / 2], [b, width / 2], [b, RAIL / 2]]);
-  return [...side, ...side.map(([along, across]) => [along, -across]).reverse()];
-}
-
-// A flat solid on the ground whose outline is `points` ([x, z]).
-function plate(points, color) {
-  const outline = new THREE.Shape(points.map(([x, z]) => new THREE.Vector2(x, -z)));
-  const mesh = solid(new THREE.ExtrudeGeometry(outline, { depth: PLATFORM, bevelEnabled: false }).rotateX(-Math.PI / 2), color);
-  mesh.receiveShadow = true;
-  return mesh;
+// Adds a platform in `color` to `group`, with boxes whose columns meet at `xs`
+// and rows at `zs`. `opacities` has one for each column. `level` is how many
+// collections the platform is inside, so that inner platforms are drawn over
+// outer ones.
+function addPlatform(group, xs, zs, color, opacities, level) {
+  const add = (geo, material) => {
+    const mesh = new THREE.Mesh(geo.rotateX(-Math.PI / 2), material);
+    mesh.receiveShadow = true;
+    mesh.userData.base = material.color.clone();
+    group.add(mesh);
+    return mesh;
+  };
+  add(new THREE.ExtrudeGeometry(strokes(xs, zs), { depth: PLATFORM, bevelEnabled: false }), new THREE.MeshLambertMaterial({ color }));
+  opacities.forEach((opacity, i) => {
+    const body = add(new THREE.ShapeGeometry(rect(xs[i], xs[i + 1], zs[0], zs.at(-1))),
+      new THREE.MeshLambertMaterial({ color, transparent: true, opacity, depthWrite: false }));
+    body.position.y = PLATFORM - 0.005; // under the strokes
+    body.renderOrder = level + 1; // after regions and edges
+  });
 }
 
 // Each fills `group` with a collection in `m.color`, and returns its size and
 // the meshes of its entries.
 const collections = {
-  // Platforms from left to right.
-  seq(group, m) {
-    const entries = m.entries.map((e) => makeMesh(e));
+  // A row of boxes from left to right.
+  seq(group, m, level) {
+    const entries = m.entries.map((e) => makeMesh(e, level + 1));
     const d = largest(entries, 2) + 2 * MARGIN;
-    const { spans, length } = line(entries.map((e) => e.userData.size[0] + 2 * MARGIN));
-    group.add(plate(chain(spans, d), m.color), ...entries);
-    entries.forEach((e, i) => e.position.set(middle(spans[i]), PLATFORM, 0));
-    return { size: [length, PLATFORM + largest(entries, 1), d], entries };
+    const xs = ends(entries.map((e) => e.userData.size[0] + 2 * MARGIN));
+    addPlatform(group, xs, [-d / 2, d / 2], m.color, entries.map(() => 0.4), level);
+    entries.forEach((e, i) => e.position.set(middle(xs[i], xs[i + 1]), PLATFORM, 0));
+    group.add(...entries);
+    return { size: [xs.at(-1) - xs[0], PLATFORM + largest(entries, 1), d], entries };
   },
-  // Platforms from back to front, each in two tones: `m.color` under the key
-  // and a paler one under the value. The rail joins the keys.
-  map(group, m) {
-    const pairs = m.entries.map((pair) => pair.map((e) => makeMesh(e)));
+  // A column of keys and a fainter column of their values, from back to front.
+  map(group, m, level) {
+    const pairs = m.entries.map((pair) => pair.map((e) => makeMesh(e, level + 1)));
     const entries = pairs.flat();
-    const keyW = largest(pairs.map(([k]) => k), 0) + 2 * MARGIN, valueW = largest(pairs.map(([, v]) => v), 0) + 2 * MARGIN;
-    const { spans, length } = line(pairs.map((pair) => largest(pair, 2) + 2 * MARGIN));
-    const right = (keyW + valueW) / 2, keyX = keyW / 2 - right, valueX = right - valueW; // middle of the keys, left of the values
-    group.add(plate(chain(spans, keyW).map(([z, x]) => [keyX + x, z]), m.color), ...entries);
-    const paler = new THREE.Color(m.color).lerp(new THREE.Color('white'), 0.3);
+    const xs = ends([0, 1].map((i) => largest(pairs.map((pair) => pair[i]), 0) + 2 * MARGIN));
+    const zs = ends(pairs.map((pair) => largest(pair, 2) + 2 * MARGIN));
+    addPlatform(group, xs, zs, m.color, [0.5, 0.2], level);
     pairs.forEach(([k, v], i) => {
-      const [z0, z1] = spans[i], z = middle(spans[i]);
-      group.add(plate([[valueX, z0], [right, z0], [right, z1], [valueX, z1]], paler));
-      k.position.set(keyX, PLATFORM, z);
-      v.position.set(valueX + MARGIN + v.userData.size[0] / 2, PLATFORM, z);
+      const z = middle(zs[i], zs[i + 1]);
+      k.position.set(middle(xs[0], xs[1]), PLATFORM, z);
+      v.position.set(xs[1] + MARGIN + v.userData.size[0] / 2, PLATFORM, z);
     });
-    return { size: [keyW + valueW, PLATFORM + largest(entries, 1), length], entries };
+    group.add(...entries);
+    return { size: [xs[2] - xs[0], PLATFORM + largest(entries, 1), zs.at(-1) - zs[0]], entries };
   },
 };
 
@@ -179,10 +198,10 @@ function makeGrid(group, m) {
 // Fills `group` with a tinted, outlined area of the ground. Regions don't write
 // depth, so the colours of overlapping ones mix.
 function makeRegion(group, { size: [w, , d], color }) {
-  const geo = new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2).translate(0, 0.01, 0);
-  group.add(
-    new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.22, depthWrite: false })),
-    new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color })));
+  const xs = [-w / 2, w / 2], zs = [-d / 2, d / 2];
+  const flat = (shape, opacity) => new THREE.Mesh(new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2).translate(0, 0.01, 0),
+    new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false }));
+  group.add(flat(rect(...xs, ...zs), 0.22), flat(strokes(xs, zs), 1));
 }
 
 // Pins the label `el` to a mesh of `size`. A solid shape's is over its middle.
@@ -206,11 +225,12 @@ function placeLabel(el, m, [w, h, d]) {
 // A mesh defined by a post: a box, cylinder, extruded SVG, grid, region or
 // collection standing on y = 0, with an HTML label if it has one. Its userData
 // holds its `size` and its `labels`, which include those of its entries.
-function makeMesh(m) {
+// `level` is how many collections it's inside.
+function makeMesh(m, level = 0) {
   let mesh, size = m.size, entries = [];
   if (m.entries) {
     mesh = new THREE.Group();
-    ({ size, entries } = collections[m.shape](mesh, m));
+    ({ size, entries } = collections[m.shape](mesh, m, level));
   } else if (m.shape === 'svg') {
     mesh = new THREE.Group();
     loadSvg(mesh, m);

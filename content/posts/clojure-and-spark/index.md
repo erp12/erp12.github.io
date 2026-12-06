@@ -20,9 +20,7 @@ Apache Spark is a dominante framework for distributed computing, especially for 
 Clojure and Apache Spark both run on the JVM, but sharing a runtime isn't why they fit together. Over its first few years, Spark's API moved from distributed collections of arbitrary objects to DataFrames: open, generic data transformed by a library of generic functions in declarative pipelines, often written interactively. Clojure has been built on those ideas from the start. This post walks through the similarities, then through the technical problems that make using Spark from Clojure harder than it should be, and the open source projects that have tried to solve them.
 
 ```clojure :scene
-{:meshes [{:id :clojure-side :label "Clojure" :shape :region :at [-2.2 -3] :size [8.9 4.3] :color :green}
-          {:id :spark-side :label "Spark" :shape :region :label-side :front :at [-2.2 3] :size [8.9 4.3] :color :orange}
-          {:id :spark-data :label "DataFrame rows" :shape :grid :at [-2.2 3] :size [4.8 0.3 3]
+{:meshes [{:id :spark-data :label "DataFrame rows" :shape :grid :at [-2.2 3] :size [4.8 0.3 3]
            :cells [[:violet :sand nil]
                    [:violet :sand :slate]
                    [:violet :sand nil]]}
@@ -41,7 +39,7 @@ Clojure and Apache Spark both run on the JVM, but sharing a runtime isn't why th
 ```
 
 ```clojure :shot
-{:focus [:clojure-side :spark-side] :text :right}
+{:focus [:clj-data :spark-data] :text :right}
 ```
 
 ## Open data built from generic types
