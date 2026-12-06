@@ -10,6 +10,7 @@
             [blog.layouts :as layouts]
             [blog.markdown :as markdown]
             [blog.outputs :as outputs]
+            [blog.scene :as scene]
             [blog.tailwind :as tailwind]
             [blog.talks :as talks]
             [blog.ui :as ui]
@@ -26,12 +27,12 @@
     (spit (fs/file f) s)))
 
 (defn- copy-doc-assets!
-  "Copies everything in a document's directory except index.md and
-  outputs.edn (images, downloads) next to its page."
+  "Copies everything in a document's directory except index.md, outputs.edn
+  and scene.edn (images, downloads) next to its page."
   [out-dir {:keys [dir url]}]
   (doseq [f (fs/glob dir "**")
           :when (and (fs/regular-file? f)
-                     (not (#{"index.md" "outputs.edn"} (str (fs/file-name f)))))]
+                     (not (#{"index.md" "outputs.edn" "scene.edn"} (str (fs/file-name f)))))]
     (let [dest (fs/path out-dir (subs url 1) (str (fs/relativize dir f)))]
       (fs/create-dirs (fs/parent dest))
       (fs/copy f dest {:replace-existing true}))))
@@ -72,9 +73,11 @@
           (doseq [problem (content/missing-keys doc)] (warn! problem))
           (write! out-dir (:url doc)
                   (case (:kind doc)
-                    :post (layouts/post-page site doc (render-body doc warn!)
+                    :post (if (= :scene (get-in doc [:meta :layout]))
+                            (scene/scene-page site doc (render-body doc warn!) warn!)
+                            (layouts/post-page site doc (render-body doc warn!)
                                              (let [o (get-in doc [:meta :outdated])]
-                                               (when (string? o) (markdown/render o))))
+                                               (when (string? o) (markdown/render o)))))
                     :talk (binding [markdown/*env* (doc-env doc warn!)]
                             (talks/talk-page site doc (slurp css-file)))))
           (copy-doc-assets! out-dir doc))))

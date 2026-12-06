@@ -72,6 +72,11 @@
      [:link {:rel "stylesheet" :href (:fonts-url site)}]
      (when-not inline-css? [:link {:rel "stylesheet" :href "/css/site.css"}])
      extra-head
+     ;; Lets ES modules import Three.js by bare name; must precede any module script.
+     (when-let [three (:three-url site)]
+       [:script {:type "importmap"}
+        (h/raw (str "{\"imports\": {\"three\": \"" three "build/three.module.js\", "
+                    "\"three/addons/\": \"" three "examples/jsm/\"}}"))])
      [:script {:type "module" :src (:datastar-url site)}]]))
 
 (defn html-page
@@ -83,7 +88,7 @@
                 (head site opts)
                 body])))
 
-(defn- masthead [site current]
+(defn masthead [site current]
   [:header {:class "c-masthead"}
    [:div {:class "mx-auto flex max-w-6xl flex-wrap items-baseline justify-between gap-4 px-6 py-5"}
     [:a {:class "c-masthead__name" :href "/"} (:title site)]
@@ -92,7 +97,7 @@
                            [:tags "/tags/" "Tags"] [:feed "/feed.xml" "Feed"]]]
        [:a {:href href :class (when (= k current) "is-current")} label])]]])
 
-(defn- footer [site]
+(defn footer [site]
   [:footer {:class "c-footer"}
    [:div {:class "mx-auto flex max-w-6xl flex-wrap justify-between gap-4 px-6 py-10"}
     [:p (:title site) " · " [:a {:href (get-in site [:author :url])} (get-in site [:author :name])]]

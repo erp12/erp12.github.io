@@ -124,15 +124,18 @@ src/blog/
   output.clj        rendering outputs; spark_text.clj parses show/printSchema/explain text
   ui.clj            Datastar components: tabs, stepper, raw/table toggle
   diagrams.clj      animated SVG helper + the Spark Connect diagram
+  iso.clj           isometric 3D diagrams (experimental); rendered by static/js/iso.js
+  scene.clj         scene posts, told over one 3D scene (experimental); static/js/scene.js
   components.clj    registry for ```component fences
   layouts.clj       pages as functions; talks.clj, feeds.clj (Atom, sitemap)
   build.clj         the build; dev.clj server + watcher; examples.clj; tailwind.clj
 examples/src/       JVM runner and `present`
+static/             copied into public/ as-is (js/iso.js, js/scene.js, js/iso-world.js)
 styles/site.css     tokens, Tailwind setup, component styles
 content/            posts/ and talks/
 ```
 
-Dependencies: Babashka (which bundles nextjournal/markdown, Hiccup, rewrite-clj and http-kit), the Tailwind standalone binary, and two CDN scripts at runtime: Datastar and Google Fonts. The Clojure CLI is needed only for `bb examples`.
+Dependencies: Babashka (which bundles nextjournal/markdown, Hiccup, rewrite-clj and http-kit), the Tailwind standalone binary, and CDN assets at runtime: Datastar, Google Fonts, and Three.js on pages with an isometric diagram. The Clojure CLI is needed only for `bb examples`.
 
 ### Decisions worth knowing
 

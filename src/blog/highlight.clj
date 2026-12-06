@@ -165,4 +165,4 @@
       (if (#{:ws :text :symbol :punct :operator} type)
         (if (= type :punct) [:span {:class "tok-punct"} text] text)
         [:span {:class (str "tok-" (name type))} text]))
-    [code]))
+    (list code)))
