@@ -72,7 +72,7 @@
                         " strings, numbers or other single values, with nil for a null")))
           (assoc mesh
                  :columns (map text columns)
-                 :rows (for [row rows] (for [v row] (if (nil? v) (assoc (text "null") :muted true) (text (str v)))))))
+                 :rows (for [row rows] (for [v row] (if (nil? v) (assoc (text "null") :muted true) (text (pr-str v)))))))
 
       :region
       (do (when-not (and (vector? size) (= 2 (count size)))

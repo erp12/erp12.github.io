@@ -108,7 +108,7 @@ A `clojure :scene` fence holds a map of `:meshes` and `:edges`, and can animate 
                         [:districts {:shape :seq :color :orange
                                      :entries [{:color :sand} {:shape :cylinder :color :sand}]}]]}]}
   ```
-- **Tables** show rows of values under the names of their columns. Their `:shape` is `:table`. `:columns` is a vector of strings, and `:rows` is a vector of rows from back to front, each with a value for every column. Strings are drawn without quotes, and `nil` as a grey `null`. A table takes no `:size`, because it fits its text, and its label sits above its back edge. `:color` is the colour of the boxes.
+- **Tables** show rows of values under the names of their columns. Their `:shape` is `:table`. `:columns` is a vector of strings, and `:rows` is a vector of rows from back to front, each with a value for every column. Values are drawn the way Clojure prints them, except for `nil`, which is a grey `null`. A table takes no `:size`, because it fits its text, and its label sits above its back edge. `:color` is the colour of the boxes.
 
   ```clojure
   {:id :df :label "DataFrame" :shape :table :at [0 4] :color :orange
