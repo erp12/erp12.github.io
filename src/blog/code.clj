@@ -1,6 +1,7 @@
 (ns blog.code
-  "Fenced code block metadata, snippet hashing and form splitting. Shared by
-  the renderer and `bb examples` so both agree on what a block is."
+  "What a fenced code block is: its language and options, the key its
+  captured output is stored under, and its top-level forms. Shared by the
+  build and `bb examples` so both agree."
   (:require [clojure.edn :as edn]
             [clojure.string :as str]
             [rewrite-clj.node :as n]
@@ -21,7 +22,9 @@
         [lang rest-s] (str/split info #"\s+" 2)
         tokens (when-not (str/blank? rest-s)
                  (try (edn/read-string (str "[" rest-s "]"))
-                      (catch Exception _ [])))]
+                      (catch Exception e
+                        (throw (ex-info (str "Can't read the options in the code fence `" info "`: " (ex-message e))
+                                        {:info info})))))]
     {:lang (when-not (str/blank? lang) lang)
      :opts (loop [[t & more] tokens, opts {}]
              (cond
@@ -58,7 +61,7 @@
 (defn split-forms
   "Splits Clojure source into top-level forms, keeping comments and #_ forms
   attached to the form that follows them. Returns nil if the code doesn't
-  parse (fragments, pseudo-code); callers fall back to lines."
+  parse."
   [code]
   (try
     (let [nodes (:children (p/parse-string-all code))
@@ -75,9 +78,3 @@
       (when (seq forms)
         (mapv trim-blank-lines forms)))
     (catch Exception _ nil)))
-
-(defn split-steps
-  "Steps for a stepped block: top-level forms for Clojure, otherwise lines."
-  [lang code]
-  (or (when (#{"clojure" "clj" "cljc" "edn"} lang) (split-forms code))
-      (vec (remove str/blank? (str/split-lines code)))))

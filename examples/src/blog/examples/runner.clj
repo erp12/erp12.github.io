@@ -1,9 +1,9 @@
 (ns blog.examples.runner
-  "Evaluates a document's `clojure :run` blocks. Started by `bb examples` as
+  "Evaluates a post's `clojure :run` blocks. Started by `bb examples` as
 
     clojure -Sdeps '{:deps {<clark> <coord>}}' -X:examples :in '\"req.edn\"' :out '\"res.edn\"'
 
-  All blocks of one document run in order in one namespace, so later blocks
+  All blocks of one post run in order in one namespace, so later blocks
   see earlier defs, as a reader working through the post would. Each block
   arrives already split into top-level forms (blog.code/split-forms). Every
   form is evaluated separately, recording its stdout, its value (turned into
@@ -48,16 +48,16 @@
       (seq (str out)) (assoc :out (str out))
       (seq (str err)) (assoc :err (str err)))))
 
-(defn- doc-ns [slug]
-  (let [ns (create-ns (symbol (str "blog.examples.doc." (str/replace slug #"[^A-Za-z0-9-]" "-"))))]
+(defn- post-ns [slug]
+  (let [ns (create-ns (symbol (str "blog.examples.post." (str/replace slug #"[^A-Za-z0-9-]" "-"))))]
     (binding [*ns* ns] (refer-clojure))
     ns))
 
 (defn run
   "Entry point for clojure -X:examples."
   [{:keys [in out]}]
-  (let [{:keys [doc blocks timeout-ms]} (edn/read-string (slurp in))
-        ns (doc-ns doc)
+  (let [{:keys [post blocks timeout-ms]} (edn/read-string (slurp in))
+        ns (post-ns post)
         results (into {}
                       (for [{:keys [key forms throws?]} blocks]
                         (let [evaluated (mapv #(eval-form ns % timeout-ms) forms)]

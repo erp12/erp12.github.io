@@ -13,7 +13,6 @@
   printSchema() trees and explain() plans, each rendered as HTML."
   (:require [blog.highlight :as hl]
             [blog.spark-text :as spark]
-            [blog.ui :as ui]
             [clojure.edn :as edn]
             [clojure.string :as str]))
 
@@ -80,10 +79,20 @@
    (when label [:div {:class "c-output__label"} label])
    body])
 
+(defn- dataframe
+  "A table, with the exact text a reader would see in their REPL one click away."
+  [v raw]
+  (labelled "DataFrame"
+            (list (table v)
+                  (when raw
+                    [:details {:class "c-output__raw"}
+                     [:summary "Raw output"]
+                     [:pre raw]]))))
+
 (defn- render-segment [{:keys [kind] :as seg}]
   (case kind
     :text      [:pre {:class "c-output__text"} (:text seg)]
-    :dataframe (ui/raw-table-toggle {:label "DataFrame" :table (table seg) :raw (:raw seg)})
+    :dataframe (dataframe seg (:raw seg))
     :schema    (labelled "Schema" (schema seg))
     :plan      (labelled "Plan" (plan seg))))
 
@@ -102,12 +111,9 @@
                  (if (every? #(= :text (:kind %)) segs)
                    (labelled "⇒" [:pre {:class "c-output__value"} (hl/highlight "clojure" (pr-str (:text v)))])
                    (map render-segment segs)))
-    :dataframe (ui/raw-table-toggle {:label "DataFrame"
-                                     :table (table v)
-                                     :raw   (or (:raw v) (pr-str (:rows v)))})
+    :dataframe (dataframe v (:raw v))
     :schema    (labelled "Schema" (schema v))
     :plan      (labelled "Plan" (plan v))
-    :html      (:hiccup v)
     ;; :value and anything unknown: pretty-printed Clojure
     (labelled "⇒" [:pre {:class "c-output__value"} (hl/highlight "clojure" (str/trimr (or (:text v) (pr-str v))))])))
 
@@ -117,25 +123,19 @@
    [:span message]])
 
 (defn render-form
-  "Output of a single evaluated form: stdout, then the value or error."
+  "Output of one evaluated form: stdout, then the error or value."
   [{:keys [out value error]}]
-  (let [parts (concat (render-text out)
-                      (when error [(render-error error)])
-                      (when value [(render-value value)]))]
-    (when (seq (remove nil? parts)) parts)))
+  (concat (render-text out)
+          (when error [(render-error error)])
+          (when value [(render-value value)])))
 
 (defn render-captured
   "Output for a whole block: every form's stdout and errors, and the value of
   the last form (earlier values are usually defs)."
   [{:keys [forms]}]
-  (let [n (count forms)
-        parts (concat
-               (mapcat (fn [i {:keys [out error value]}]
-                         (concat (render-text out)
-                                 (when error [(render-error error)])
-                                 (when (and value (= i (dec n))) [(render-value value)])))
-                       (range) forms))]
-    (when (seq (remove nil? parts)) parts)))
+  (let [last-i (dec (count forms))]
+    (mapcat (fn [i form] (render-form (cond-> form (not= i last-i) (dissoc :value))))
+            (range) forms)))
 
 (defn render-manual
   "A hand-written ```output block. `edn?` means `text` is an EDN value map
@@ -146,9 +146,9 @@
     (render-text text)))
 
 (defn panel
-  "Wraps rendered output under a code block. `source` is :captured or
-  :manual, shown as a small label so readers know what they're looking at."
-  [content {:keys [source]}]
+  "Wraps rendered output under a code block, or nil if there is none.
+  `source` is :captured or :manual; hand-written output is labelled as such."
+  [content source]
   (when (seq (remove nil? content))
     [:div {:class "c-output not-prose" :data-source (name source)}
      content]))

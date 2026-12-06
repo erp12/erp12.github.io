@@ -1,121 +1,72 @@
 (ns blog.content
-  "Loading posts and talks from content/.
-
-  Every document is a directory with an index.md that starts with an EDN map
-  (the front matter), followed by Markdown:
-
-      {:title \"Hello\" :date \"2026-12-05\" :tags [\"clark\"]}
-
-      # Body starts here
-
-  Captured example outputs live next to it in outputs.edn."
+  "Reads posts from content/posts/. Each post is a directory whose index.md
+  starts with an EDN map of front matter, followed by Markdown."
   (:require [babashka.fs :as fs]
             [clojure.edn :as edn]
             [clojure.string :as str])
   (:import [java.io PushbackReader StringReader]
-           [java.time LocalDate ZoneOffset]
-           [java.util Date]))
+           [java.time LocalDate]))
 
-(def kinds
-  {:post {:dir "content/posts" :url-prefix "/posts/" :default-layout :post}
-   :talk {:dir "content/talks" :url-prefix "/talks/" :default-layout :talk}})
+(def posts-dir "content/posts")
 
-(defn split-front-matter
-  "Returns [front-matter-map markdown-body]. A file that doesn't start with `{`
-  has no front matter."
+(defn- split-front-matter
+  "Returns [front-matter-map markdown-body]."
   [s]
-  (let [s (str/triml s)]
-    (if (str/starts-with? s "{")
-      (let [rdr  (PushbackReader. (StringReader. s))
-            fm   (edn/read rdr)
-            body (slurp rdr)]
-        (when-not (map? fm)
-          (throw (ex-info "Front matter must be an EDN map" {:front-matter fm})))
-        [fm body])
-      [{} s])))
+  (let [rdr (PushbackReader. (StringReader. (str/triml s)))
+        fm  (edn/read rdr)]
+    (when-not (map? fm)
+      (throw (ex-info "index.md must start with an EDN map of front matter" {})))
+    [fm (slurp rdr)]))
 
-(defn ->local-date
-  "Accepts \"2026-12-05\", #inst or a LocalDate."
-  [d]
-  (cond
-    (nil? d)              nil
-    (instance? LocalDate d) d
-    (instance? Date d)    (.toLocalDate (.atOffset (.toInstant ^Date d) ZoneOffset/UTC))
-    (string? d)           (LocalDate/parse (subs d 0 (min 10 (count d))))
-    :else (throw (ex-info "Unrecognized :date" {:date d}))))
-
-(defn- normalize-tags [tags]
-  (->> (if (string? tags) [tags] tags)
-       (map (comp str/lower-case str/trim name))
-       (remove str/blank?)
-       distinct
-       vec))
-
-(defn load-doc
-  "Reads one document directory. Returns a map with :kind :slug :dir :meta
-  :body :url."
-  [kind dir]
-  (let [{:keys [url-prefix default-layout]} (kinds kind)
-        path (fs/path dir "index.md")
+(defn load-post
+  "Reads the post in `dir`. Returns {:slug :dir :path :url :meta :body}.
+  :date in :meta is a LocalDate and :tags are lower-case."
+  [dir]
+  (let [path (fs/path dir "index.md")
         slug (str (fs/file-name dir))
         [fm body] (try (split-front-matter (slurp (fs/file path)))
                        (catch Exception e
-                         (throw (ex-info (str "Could not read front matter in " path ": " (ex-message e))
-                                         {:path (str path)} e))))
-        meta (-> fm
-                 (update :date ->local-date)
-                 (update :tags normalize-tags)
-                 (update :layout #(or % default-layout)))]
-    {:kind kind
-     :slug slug
+                         (throw (ex-info (str "Could not read the front matter in " path ": " (ex-message e))
+                                         {:path (str path)} e))))]
+    {:slug slug
      :dir  (str dir)
      :path (str path)
-     :meta meta
-     :body body
-     :url  (str url-prefix slug "/")}))
+     :url  (str "/posts/" slug "/")
+     :meta (-> fm
+               (update :date #(some-> % LocalDate/parse))
+               (update :tags #(vec (distinct (map str/lower-case %)))))
+     :body body}))
 
-(defn doc-dirs [kind]
-  (let [root (:dir (kinds kind))]
-    (when (fs/directory? root)
-      (->> (fs/list-dir root)
-           (filter #(fs/exists? (fs/path % "index.md")))
-           (sort-by str)))))
-
-(defn load-docs
-  "All documents of `kind`, newest first. Drafts are dropped unless
-  `include-drafts?`."
-  [kind {:keys [include-drafts?]}]
-  (->> (doc-dirs kind)
-       (map #(load-doc kind %))
-       (remove #(and (get-in % [:meta :draft]) (not include-drafts?)))
-       (sort-by (fn [d] [(or (get-in d [:meta :date]) LocalDate/MIN) (:slug d)]))
+(defn load-posts
+  "All posts, newest first. Drafts are left out unless `drafts?`."
+  [drafts?]
+  (->> (when (fs/directory? posts-dir) (fs/list-dir posts-dir))
+       (filter #(fs/exists? (fs/path % "index.md")))
+       (map load-post)
+       (remove #(and (get-in % [:meta :draft]) (not drafts?)))
+       (sort-by (juxt #(or (get-in % [:meta :date]) LocalDate/MIN) :slug))
        reverse
        vec))
 
-(defn find-doc
-  "Looks a document up by slug (posts first, then talks) or by a path to its
-  directory or index.md."
-  [target]
-  (let [p (fs/path target)
-        p (if (= "index.md" (str (fs/file-name p))) (fs/parent p) p)]
-    (or (when (fs/exists? (fs/path p "index.md"))
-          (let [abs  (fs/canonicalize p)
-                kind (some (fn [[k {:keys [dir]}]]
-                             (when (and (fs/exists? dir)
-                                        (= (fs/canonicalize dir) (fs/parent abs)))
-                               k))
-                           kinds)]
-            (load-doc (or kind :post) p)))
-        (some (fn [kind]
-                (let [dir (fs/path (:dir (kinds kind)) target)]
-                  (when (fs/exists? (fs/path dir "index.md"))
-                    (load-doc kind dir))))
-              [:post :talk]))))
+(defn find-post
+  "The post with `slug`, drafts included, or nil."
+  [slug]
+  (let [dir (fs/path posts-dir slug)]
+    (when (fs/exists? (fs/path dir "index.md"))
+      (load-post dir))))
 
 (defn missing-keys
   "Front matter problems worth warning about."
-  [{:keys [kind meta]}]
+  [{:keys [meta]}]
   (cond-> []
     (str/blank? (:title meta)) (conj ":title is missing")
     (nil? (:date meta))        (conj ":date is missing")
-    (and (= kind :post) (empty? (:tags meta))) (conj ":tags is empty")))
+    (empty? (:tags meta))      (conj ":tags is empty")))
+
+(defn outputs-path [post] (str (fs/path (:dir post) "outputs.edn")))
+
+(defn outputs
+  "The post's outputs.edn (written by `bb examples`), or {}."
+  [post]
+  (let [p (outputs-path post)]
+    (if (fs/exists? p) (edn/read-string (slurp p)) {})))
