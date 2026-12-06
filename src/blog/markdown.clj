@@ -1,6 +1,6 @@
 (ns blog.markdown
   "Markdown to Hiccup, with the blog's code-fence conventions (see the README)
-  and the split of a post into sections at its `shot` fences."
+  and the split of a post into sections at its `clojure :shot` fences."
   (:require [blog.code :as code]
             [blog.highlight :as hl]
             [blog.output :as out]
@@ -114,9 +114,11 @@
 (defn- code-block [node]
   (let [{:keys [lang opts]} (::info node)
         src (::source node)]
-    (case lang
-      "output" (manual-output node)
-      "shot"   (do (warn! "A ```shot fence only works at the top level of a post, not inside a list or quote.") nil)
+    (cond
+      (= "output" lang) (manual-output node)
+      (:shot opts)  (do (warn! "A ```clojure :shot fence only works at the top level of a post, not inside a list or quote.") nil)
+      (:scene opts) (do (warn! "A ```clojure :scene fence only works at the top level of a post, not inside a list or quote.") nil)
+      :else
       [:div {:class "c-code not-prose"}
        [:div {:class "c-code__header"}
         [:span {:class "c-code__lang"} (or (:title opts) lang)]
@@ -171,14 +173,45 @@
        x))
    hiccup))
 
+(defn- describe-node
+  "The node's type and, for code, its fence line, followed by its source or
+  text (cut short), for error messages."
+  [node]
+  (let [text (cond (::source node) (::source node)
+                   (:items node)   (str/join "\n\n" (keep ::source (:items node)))
+                   :else           (node-text node))
+        text (if (> (count text) 400) (str (subs text 0 400) "…") text)]
+    (str (pr-str (:type node))
+         (when (code-node? node) (str " ```" (:info node)))
+         (when-not (str/blank? text) (str "\n" text)))))
+
+(defn- report-node-errors
+  "Wraps a renderer so an exception names the post and shows the node that
+  caused it."
+  [render]
+  (fn [ctx node]
+    (try
+      (render ctx node)
+      (catch Exception e
+        ;; Renderers nest. Keep the innermost node, which caused the error.
+        (if (::node-type (ex-data e))
+          (throw e)
+          (throw (ex-info (str "Couldn't render a node in " (get-in *env* [:post :path] "Markdown")
+                               ": " (or (ex-message e) (.getName (class e)))
+                               "\n" (describe-node node))
+                          {::node-type (:type node) :path (get-in *env* [:post :path])}
+                          e)))))))
+
 (def ^:private renderers
-  (assoc md/default-hiccup-renderers
-         :code        (fn [_ node] (render-code-node node))
-         ::tabs       (fn [_ node] (render-tabs node))
-         :heading     heading
-         :html-block  (fn [_ node] (h/raw (node-text node)))
-         :html-inline (fn [_ node] (h/raw (node-text node)))
-         :doc         (fn [ctx node] (md/into-hiccup [:<>] ctx node))))
+  (update-vals
+   (assoc md/default-hiccup-renderers
+          :code        (fn [_ node] (render-code-node node))
+          ::tabs       (fn [_ node] (render-tabs node))
+          :heading     heading
+          :html-block  (fn [_ node] (h/raw (node-text node)))
+          :html-inline (fn [_ node] (h/raw (node-text node)))
+          :doc         (fn [ctx node] (md/into-hiccup [:<>] ctx node)))
+   report-node-errors))
 
 (defn- ->hiccup [nodes]
   (unfragment (md/->hiccup renderers {:type :doc :content nodes})))
@@ -188,18 +221,54 @@
   [markdown]
   (->hiccup (:content (preprocess markdown))))
 
-(defn- shot-node? [node]
-  (and (code-node? node) (= "shot" (get-in node [::info :lang]))))
+(defn- fence?
+  "Whether `node` is a code fence with the flag `flag`, such as :shot."
+  [flag node]
+  (and (code-node? node) (get-in node [::info :opts flag])))
+
+(defn- post-path [] (get-in *env* [:post :path] "Markdown"))
+
+(defn- read-scene
+  "The map in a ```clojure :scene fence."
+  [node]
+  (let [v (try (edn/read-string (::source node))
+               (catch Exception e
+                 (throw (ex-info (str "Can't read a ```clojure :scene fence in " (post-path) ": " (ex-message e))
+                                 {:source (::source node)} e))))]
+    (when-not (and (map? v) (every? #{:nodes :edges} (keys v)))
+      (throw (ex-info (str "A ```clojure :scene fence in " (post-path) " must hold a map of :nodes and :edges. "
+                           "Panels are placed with options on their own code fences.")
+                      {:source (::source node)})))
+    v))
+
+(defn- panels
+  "The panel code blocks among `nodes`, as {:id … :at … :width … :tilt …}.
+  The id and tilt are written as symbols, since a keyword after an option
+  would read as a flag."
+  [nodes]
+  (for [node (tree-seq map? #(concat (:content %) (:items %)) {:content nodes})
+        :let [{:keys [panel tilt] :as opts} (get-in node [::info :opts])]
+        :when (and (code-node? node) panel)]
+    (do (doseq [[k v example] [[:panel panel "query"] [:tilt tilt "upright-left"]] :when (true? v)]
+          (throw (ex-info (str "A code fence in " (post-path) " has `" k "` without a value. Write the value "
+                               "without a colon, as in `" k " " example "`: `" (:info node) "`")
+                          {:info (:info node)})))
+        (cond-> (assoc (select-keys opts [:at :width :step]) :id (keyword (str panel)))
+          tilt (assoc :tilt (keyword (str tilt)))))))
 
 (defn sections
-  "Splits a post at its top-level ```shot fences. Returns
-  [{:shot opts-or-nil :content hiccup} …]; the first section holds whatever
-  comes before the first shot."
+  "Splits a post at its top-level ```clojure :shot fences. Returns
+  [{:shot opts-or-nil :scene [map …] :panels [panel …] :content hiccup} …],
+  where :scene holds the section's ```clojure :scene fences and :panels its code
+  blocks tagged :panel. The first section holds whatever comes before the
+  first shot."
   [markdown]
   (->> (:content (preprocess markdown))
        (reduce (fn [acc node]
-                 (if (shot-node? node)
-                   (conj acc {:shot (edn/read-string (::source node)) :nodes []})
-                   (update-in acc [(dec (count acc)) :nodes] conj node)))
-               [{:shot nil :nodes []}])
-       (mapv (fn [{:keys [shot nodes]}] {:shot shot :content (->hiccup nodes)}))))
+                 (cond
+                   (fence? :shot node)  (conj acc {:shot (edn/read-string (::source node)) :scene [] :nodes []})
+                   (fence? :scene node) (update-in acc [(dec (count acc)) :scene] conj (read-scene node))
+                   :else                 (update-in acc [(dec (count acc)) :nodes] conj node)))
+               [{:shot nil :scene [] :nodes []}])
+       (mapv (fn [{:keys [shot scene nodes]}]
+               {:shot shot :scene scene :panels (vec (panels nodes)) :content (->hiccup nodes)}))))

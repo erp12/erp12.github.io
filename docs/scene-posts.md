@@ -10,11 +10,13 @@ Diagrams between paragraphs make the reader switch between reading and looking. 
 
 Because the scene is the post's only diagram, the blog has one way to draw a diagram, and talks are not a separate kind of document.
 
+The scene is defined in the post's Markdown, in the section where each element first appears, and each section is one step. Elements sit next to the text that introduces them, and adding, removing or reordering sections needs no renumbering. A separate scene file gave a single view of the whole layout, but made authors keep two files in step and number every step by hand. Scenes only grow: an element can't be removed later in the post, and a shot can't return to an earlier step.
+
 ## Rendering
 
 The scene uses plain [Three.js](https://threejs.org) and its bundled addons, loaded as ES modules from a pinned CDN through an import map, so the site needs no JavaScript build. React Three Fiber would bring React and a bundler for features that take a few dozen lines here. Build-time isometric SVG works without JavaScript but has no lighting, shadows or depth sorting worth having. Icon-based isometric editors such as Isoflow draw flat sprites and are built around their editor rather than embedding.
 
-An orthographic camera looks down the (1, 1, 1) diagonal for a true isometric view. Blocks are Lambert-shaded boxes and cylinders with darker outlines, lit by a hemisphere light and a shadow-casting sun over a ground grid. Colours come from the site's CSS custom properties. Labels are HTML pinned to 3D positions, so they use the site's fonts and stay sharp. A shot only slides the camera within its own plane and zooms, so the isometric angle never changes. Framing fits the shot's blocks and panels into the part of the screen the text leaves free.
+An orthographic camera looks down at the scene from 35° above the ground, turned 20° from the +z axis toward +x. A true isometric view, at 45°, shows the +x and +z sides of a block alike, so text on either side slopes 30° and neither reads as the front. Turning toward +z makes the +z sides the front: text on them reads left to right with a gentle slope, and the +x sides recede steeply. Blocks are Lambert-shaded boxes and cylinders with darker outlines, lit by a hemisphere light and a shadow-casting sun over a ground grid. Colours come from the site's CSS custom properties. Labels are HTML pinned to 3D positions, so they use the site's fonts and stay sharp. A shot only slides the camera within its own plane and zooms, so the viewing angle never changes. Framing fits the shot's blocks and panels into the part of the screen the text leaves free.
 
 ## Code in the scene
 

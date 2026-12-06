@@ -8,10 +8,15 @@
  ;; Shows the banner. Remove the key (or set it to nil) once examples are re-captured.
  :outdated "This is a demo of the :outdated banner. `bb examples --check --latest` reports posts whose examples now behave differently."}
 
-This post shows every building block the blog has, so it doubles as a reference while writing. It's written in plain Markdown, and its scene is described in a `scene.edn` next to it. *The Clark calls are placeholders* (a stand-in `clark` namespace). Swap in the real API before treating any of it as documentation.
+```clojure :scene
+{:nodes [{:id :client :label "Clojure client" :at [0 0] :size [2.2 1 2.2] :color :blue
+          :details "Clark in your REPL. It builds an **unresolved logical plan** as Clojure data and sends it to the server. Nothing runs locally."}]}
+```
 
-```shot
-{:focus [:client] :text :left :step 0}
+This post shows every building block the blog has, so it doubles as a reference while writing. It's written in plain Markdown, and its scene is described in `clojure :scene` fences along the way. *The Clark calls are placeholders* (a stand-in `clark` namespace). Swap in the real API before treating any of it as documentation.
+
+```clojure :shot
+{:focus [:client] :text :left}
 ```
 
 ## Static code
@@ -32,8 +37,14 @@ $ bb examples component-tour     # capture outputs for this post
 $ bb examples --check --latest   # report drift against the newest Clark
 ```
 
-```shot
-{:focus [:client :server] :text :right :step 1}
+```clojure :shot
+{:focus [:client :server] :text :right}
+```
+
+```clojure :scene
+{:nodes [{:id :server :label "Spark Connect server" :at [6 0] :size [2.4 1.8 2.4] :color :orange
+          :details "Runs inside the Spark driver. It resolves the plan against the catalog, optimizes it with Catalyst and schedules tasks on the executors."}]
+ :edges [{:from :client :to :server :color :blue :lane -0.45}]}
 ```
 
 ## Evaluated code
@@ -61,8 +72,20 @@ If a block has no captured output yet, the build prints a warning and the page s
 (clark/count cities)
 ```
 
-```shot
-{:focus [:server :e1 :e2 :e3] :text :left :step 2}
+```clojure :shot
+{:focus [:server :e1 :e2 :e3] :text :left}
+```
+
+```clojure :scene
+{:nodes [{:id :e1 :label "Executor" :at [10.5 -3] :size [1.4 0.8 1.4] :color :violet
+          :details "A JVM on a worker node. It runs the tasks for one stage at a time."}
+         {:id :e2 :label "Executor" :at [10.5 0] :size [1.4 0.8 1.4] :color :violet
+          :details "A JVM on a worker node. It runs the tasks for one stage at a time."}
+         {:id :e3 :label "Executor" :at [10.5 3] :size [1.4 0.8 1.4] :color :violet
+          :details "A JVM on a worker node. It runs the tasks for one stage at a time."}]
+ :edges [{:from :server :to :e1 :color :orange}
+         {:from :server :to :e2 :color :orange}
+         {:from :server :to :e3 :color :orange}]}
 ```
 
 ## Plans and collected rows
@@ -80,8 +103,16 @@ Every form's printed output is shown, and the value of the last form. Query plan
 (clark/collect (clark/limit big-cities 3))
 ```
 
-```shot
-{:focus [:e1 :e2 :e3 :store] :text :right :step 3}
+```clojure :shot
+{:focus [:e1 :e2 :e3 :store] :text :right}
+```
+
+```clojure :scene
+{:nodes [{:id :store :label "Object storage" :shape :cylinder :at [15 0] :size [2.2 1.4 2.2] :color :green
+          :details "Parquet files in S3, GCS or HDFS. Each executor reads only the partitions assigned to it."}]
+ :edges [{:from :store :to :e1 :color :green}
+         {:from :store :to :e2 :color :green}
+         {:from :store :to :e3 :color :green}]}
 ```
 
 ## Hand-written output
@@ -100,8 +131,12 @@ Sometimes running the code isn't practical, for example an illustrative cluster 
 +------+----------+
 ```
 
-```shot
-{:focus [:client :server] :text :bottom :step 4}
+```clojure :shot
+{:focus [:client :server] :text :bottom}
+```
+
+```clojure :scene
+{:edges [{:from :server :to :client :color :violet :lane 0.45 :packet :batch}]}
 ```
 
 ## Clark next to PySpark
@@ -126,22 +161,28 @@ from pyspark.sql import functions as F
       .show())
 ```
 
-```shot
-{:focus [:scene] :text :left :step 5}
+```clojure :shot
+{:focus [:scene] :text :left}
 ```
 
 ## The scene
 
-The scene is EDN in `scene.edn`: blocks with a position, size and colour, edges between them, and the step at which each appears. Click a block to read its `:details`. A code fence tagged `:panel` and an id, like the one shown in the scene here, is lifted out of the text and placed in the scene where `scene.edn` puts it:
+Each section is a step of the scene. A `clojure :scene` fence anywhere in a section adds blocks, with a position, size and colour, and the edges between them. They appear when the reader reaches that section and stay for the rest of the post. Click a block to read its `:details`. A code fence tagged `:panel` and an id, like the one shown in the scene here, is lifted out of the text and placed in the scene at the `:at` on its fence:
 
-```clojure :panel scene :title "scene.edn"
-{:nodes  [{:id :client :label "Clojure client"
-           :at [0 0] :size [2.2 1 2.2] :color :blue
-           :details "Markdown for the block's dialog."}
-          {:id :server :label "Spark Connect server"
-           :at [6 0] :size [2.4 1.8 2.4] :color :orange :step 1}]
- :edges  [{:from :client :to :server :step 1 :color :blue}]
- :panels {:scene {:at [3 3.5 -7] :width 8 :step 5}}}
+````markdown :panel scene :title "index.md" :at [3 3.5 -7] :width 8
+```clojure :shot
+{:focus [:client :server] :text :right}
 ```
 
-Each section starts with a `shot` fence naming what the camera frames, where the text sits (`:left`, `:right` or `:bottom`) and the scene's step. Press **Present** to show one section at a time, stepped with the arrow keys, for giving a post as a talk.
+```clojure :scene
+{:nodes [{:id :server :label "Spark Connect server"
+          :at [6 0] :size [2.4 1.8 2.4] :color :orange}]
+ :edges [{:from :client :to :server :color :blue}]}
+```
+
+```clojure :panel query :at [-3.5 2.4 2] :width 7
+(clark/show cities 5)
+```
+````
+
+Each section starts with a `clojure :shot` fence naming what the camera frames and where the text sits (`:left`, `:right` or `:bottom`). Press **Present** to show one section at a time, stepped with the arrow keys, for giving a post as a talk.
