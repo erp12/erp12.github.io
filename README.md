@@ -125,11 +125,12 @@ src/blog/
   ui.clj            Datastar components: tabs, stepper, raw/table toggle
   diagrams.clj      animated SVG helper + the Spark Connect diagram
   iso.clj           isometric 3D diagrams (experimental); rendered by static/js/iso.js
+  scene.clj         scene posts, told over one 3D scene (experimental); static/js/scene.js
   components.clj    registry for ```component fences
   layouts.clj       pages as functions; talks.clj, feeds.clj (Atom, sitemap)
   build.clj         the build; dev.clj server + watcher; examples.clj; tailwind.clj
 examples/src/       JVM runner and `present`
-static/             copied into public/ as-is (js/iso.js)
+static/             copied into public/ as-is (js/iso.js, js/scene.js, js/iso-world.js)
 styles/site.css     tokens, Tailwind setup, component styles
 content/            posts/ and talks/
 ```

@@ -164,6 +164,14 @@
   (let [{:keys [lang opts]} (or (::info node) (code/parse-info (:info node)))
         src (or (::source node) (code-source node))]
     (cond
+      ;; `:panel id` marks a block that a scene post shows on a panel in its 3D
+      ;; scene (see blog.scene). Anywhere else it renders inline as usual.
+      (:panel opts)
+      [:div {:class "c-scene-panel" :data-panel (name (:panel opts))}
+       (render-code-node (-> node
+                             (assoc ::info {:lang lang :opts (dissoc opts :panel)})
+                             (assoc ::source src)))]
+
       (= "component" lang) (let [form (try (edn/read-string src)
                                            (catch Exception e
                                              (warn! (str "Bad component EDN: " (ex-message e))) nil))

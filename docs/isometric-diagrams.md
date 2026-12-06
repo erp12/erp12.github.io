@@ -69,8 +69,29 @@ python3 -m http.server -d docs 8765
 
 In Chrome it renders without console errors. Clicking a block opens its dialog and a drag doesn't. A plain scroll over the diagram is passed through to the page while Ctrl+scroll zooms toward the cursor, and Reset restores the starting view. Touch input hasn't been tried on a real device.
 
+## Scene posts
+
+A scene post is told over one isometric scene that fills the screen behind the whole post. The text scrolls normally. When a section reaches the reading line, the camera eases over about a second to frame what that section is about, the scene advances to the section's step, and the text sits on the side the author picked for it. Each shot chooses its own framing and text position, so a post can move the diagram from one side to the other as the story moves on. There is no free panning or zooming. Clicking a block still opens its details.
+
+![A shot from the sample scene post](scene-posts-shot.png)
+
+**Authoring.** The post's Markdown is unchanged apart from shot markers, and the world lives in a `scene.edn` next to it. A shot names the node and panel ids to frame, the side for the text (left, right or bottom), and the step. Anything a shot leaves out carries over from the previous one. The sample post `content/posts/scene-tour/` is a draft, so only `bb serve` and `bb build --drafts` include it.
+
+**Code in the scene.** A code fence tagged with a panel id is lifted out of the text and placed on a panel floating in the scene, where `scene.edn` puts it. These are the options considered:
+
+- **HTML panels (chosen).** The panel is the code block the build already renders, placed in 3D with Three's CSS3D renderer. Text stays sharp at any zoom and keeps the site's syntax colours. The WebGL scene draws a transparent "hole" where each panel sits, with a dark slab behind it that casts a shadow, so blocks and panels hide each other correctly. The cost is that panels can't be partly transparent, and text inside them can't be selected.
+- **Canvas textures.** Draw the code onto a 2D canvas and use it as a texture on a plane. This is fully inside WebGL, so it takes lighting and fog, but the text blurs when zoomed in and the highlighter would have to be redone in canvas calls.
+- **SDF text.** troika-three-text renders sharp text in WebGL with per-character colours. It is the right tool if panels ever need to bend, fade or sit at steep angles. It adds a font file and a worker, and loading it from a CDN without a bundler needs care to share one copy of Three.
+- **Outputs as objects.** Results don't have to be text. A DataFrame could be a grid of cells raised like a small building, and a physical plan a stack of operator slabs. This suits Clark well but needs a renderer per output type. It's a good next experiment for `show` and `explain` output.
+
+**Layout.** On wide screens the text column takes about 40% of the width and the camera frames the shot in the rest. With text at the bottom, the shot is framed in the top 60%. On narrow screens the scene is pinned to the top 45% of the screen and the text scrolls beneath it. Without JavaScript or WebGL the page reads as an ordinary post with its code inline, and the code stays in the text for screen readers.
+
+**Talks.** The Present button, or `#present/N` in the URL, shows one section at a time over the scene. The arrow keys step through sections, the URL follows along, and Escape returns to the matching place in the post. This makes the same document both a post and a talk. It isn't wired into the separate talks pipeline yet.
+
 ## Open questions
 
+- **Scene posts and talks.** Should a scene talk live in `content/talks/` and use the talk page's build counter, or should a scene post simply be presented? Sections may also need builds inside them (several steps per section) for talks.
+- **Scene authoring.** Placing panels by hand in grid coordinates takes trial and error. A preview that prints the camera framing or lets the author drag panels and copy the coordinates would help.
 - **Fallback image.** Babashka can't render WebGL, so feeds and social cards get the HTML list unless an optional task captures a PNG with headless Chrome.
 - **Talks.** Should pan and zoom be disabled while presenting? Should each step also move the camera to the part it describes? If so, the `camera-controls` library adds smooth camera transitions on top of Three.js.
 - **Shape vocabulary.** Boxes, cylinders and flat slabs may cover most architecture diagrams. A few modeled shapes, such as a database stack or a queue, would need GLTF assets.
