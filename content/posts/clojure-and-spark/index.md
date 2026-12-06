@@ -1,0 +1,245 @@
+{:title   "Why Clojure and Spark fit together"
+ :date    "2026-12-05"
+ :summary "Spark's DataFrame API and Clojure share a design: open data, generic functions, declarative pipelines and an interactive workflow. Using them together still has rough edges, and several projects have tried to smooth them."
+ :tags    ["clojure" "spark"]
+ :draft   true}
+
+Clojure and Apache Spark both run on the JVM, but sharing a runtime isn't why they fit together. Over its first few years, Spark's API moved from distributed collections of arbitrary objects to DataFrames: open, generic data transformed by a library of generic functions in declarative pipelines, often written interactively. Clojure has been built on those ideas from the start. This post walks through the similarities, then through the technical problems that make using Spark from Clojure harder than it should be, and the open source projects that have tried to solve them.
+
+```shot
+{:focus [:clj-data :spark-data] :text :left :step 1}
+```
+
+## Open data built from generic types
+
+Clojure programs model information with a few generic collections (maps, vectors and sets) holding strings, numbers, keywords and other plain values. A city is a map, not an instance of a `City` class, so every function that works on maps works on cities.
+
+Spark took the same path. Its first API, the RDD, held arbitrary JVM objects that Spark could only serialize and hand to user code. The DataFrame replaced them with rows of generic column types: numbers, strings, timestamps, and structs, arrays and maps nested to any depth. Because Spark can see inside the data, it can read only the columns a query uses, push filters into the file reader, and store rows in a compact binary format instead of as objects.
+
+```clojure :tab "Clojure"
+{:name       "Lisbon"
+ :country    "PT"
+ :population 545923
+ :districts  [{:name "Belém" :area-km2 10.4}
+              {:name "Alvalade" :area-km2 5.3}]}
+```
+
+```text :tab "Spark"
+root
+ |-- name: string
+ |-- country: string
+ |-- population: long
+ |-- districts: array
+ |    |-- element: struct
+ |    |    |-- name: string
+ |    |    |-- area_km2: double
+```
+
+```shot
+{:focus [:clj-core :spark-fns] :text :right :step 2}
+```
+
+## A generic library of transformations
+
+Clojure's rationale quotes Alan Perlis: "It is better to have 100 functions operate on one data structure than 10 functions on 10 data structures." `clojure.core` is that library: `map`, `filter`, `reduce`, `group-by`, `frequencies` and hundreds more work on any collection. `clojure.set` even includes relational algebra: `select`, `project`, `rename`, `join` and `index` over sets of maps.
+
+Spark SQL is a library of the same kind. A DataFrame has relational operators (`select`, `where`, `join`, `groupBy`, `agg`), and `org.apache.spark.sql.functions` adds hundreds of functions on columns for strings, dates, arrays, maps, windows and aggregation. None of them know what your data means, so all of them apply to every DataFrame.
+
+```clojure :tab "Clojure"
+(require '[clojure.set :as set])
+
+(def cities    #{{:city "Lisbon" :country-code "PT"}
+                 {:city "Porto"  :country-code "PT"}})
+(def countries #{{:country-code "PT" :country "Portugal"}})
+
+(set/project (set/join cities countries) [:city :country])
+;; => #{{:city "Lisbon" :country "Portugal"}
+;;      {:city "Porto"  :country "Portugal"}}
+```
+
+```scala :tab "Spark"
+cities
+  .join(countries, "country_code")
+  .select("city", "country")
+```
+
+```shot
+{:focus [:clj-shape :spark-analyzer] :text :left :step 3}
+```
+
+## Checking shape, not type
+
+A Clojure function states what it needs from its argument by destructuring the keys it uses, and ignores everything else. spec and Malli describe data the same way, by the keys it has and predicates on their values. Malli's map schemas accept extra keys unless they're declared closed.
+
+Spark checks queries the same way. A DataFrame's schema is structural: a list of named, typed fields, not a class. When Spark analyzes a query, it resolves every column the query mentions against the schema of its inputs and reports a missing column or a type mismatch before any task runs. A query that uses only `name` and `population` works on any input with those columns, whatever else it holds.
+
+```clojure :tab "Clojure"
+(require '[malli.core :as m])
+
+(def City [:map [:name :string] [:population :int]])
+
+(m/validate City {:name "Lisbon" :population 545923 :country "PT"})
+;; => true
+
+(defn big? [{:keys [population]}]
+  (> population 1000000))
+```
+
+```text :tab "Spark"
+scala> cities.where($"populaton" > 1000000)
+org.apache.spark.sql.AnalysisException: [UNRESOLVED_COLUMN.WITH_SUGGESTION]
+A column or function parameter with name `populaton` cannot be resolved.
+Did you mean one of the following? [`population`, `name`, `country`].
+```
+
+```shot
+{:focus [:clj-pipeline :spark-chain] :text :right :step 4}
+```
+
+## Declarative pipelines
+
+Clojure code that processes data reads as a pipeline: `->` and `->>` pass a value through a series of steps. Transducers go further. `(comp (filter …) (map …))` describes the steps without saying where the data comes from, and applying it to a collection, a lazy sequence or a channel fuses the steps into a single pass with no intermediate collections.
+
+A chain of DataFrame methods is the same kind of description. Building it runs nothing. When an action asks for results, Catalyst optimizes the whole chain, and whole-stage code generation compiles neighbouring operators into one generated function that loops over the rows once. That's the fusion transducers perform, applied to a query plan.
+
+```clojure :tab "Clojure"
+(def xf
+  (comp (filter #(> (:population %) 1000000))
+        (map #(select-keys % [:name :country]))))
+
+(into [] xf cities)    ; over a collection
+(async/chan 64 xf)     ; over a core.async channel
+```
+
+```scala :tab "Spark"
+cities
+  .where($"population" > 1000000)
+  .select("name", "country")
+  .explain()
+
+// *(1) Project [name, country]
+// +- *(1) Filter (population > 1000000)
+//    +- *(1) ColumnarToRow
+//       +- FileScan parquet [name, country, population]
+// The *(1) marks operators compiled into one generated function.
+```
+
+```shot
+{:focus [:clj-repl :spark-shell] :text :left :step 5}
+```
+
+## Interactive and production work
+
+Clojure developers write programs by evaluating forms in a running REPL connected to their editor, then ship the same code as a jar. The REPL is the main way to write Clojure, not a toy beside it.
+
+Spark is built for the same workflow. `spark-shell` and `pyspark` start a session with the cluster attached, and much Spark work starts in a notebook. The same DataFrame code then runs unchanged as a scheduled job through `spark-submit`. A Clojure REPL attached to a Spark session combines the two: the session holds cached DataFrames and the cluster's executors while you redefine functions around it.
+
+```shot
+{:focus [:clj-values :spark-lazy] :text :right :step 6}
+```
+
+## Immutable values and deferred work
+
+Clojure's collections are persistent. Adding to a map returns a new map and leaves the old one unchanged, so values can be shared freely between threads and functions. DataFrames are immutable too: every transformation returns a new DataFrame that refers to its parent's plan.
+
+Both also defer work. A lazy sequence computes elements as they're consumed, and a DataFrame computes nothing until an action asks for results. Immutability is also what makes Spark's fault tolerance work. A lost partition is recomputed from its lineage, which is correct only if the transformations are deterministic functions of their input, the kind of function Clojure encourages.
+
+```shot
+{:focus [:clj-code-data :catalyst] :text :left :step 7}
+```
+
+## Programs as data
+
+In Clojure, code is data. A form is a list that macros can inspect and rewrite before it's compiled.
+
+Spark's queries are data too. A DataFrame is a tree of logical operators, and Catalyst optimizes it with rules that pattern-match on subtrees and return rewritten trees: pushing a filter below a join, folding constants, pruning unused columns. Clojure developers write the same kind of program with `clojure.walk` or Meander. Spark Connect makes the plan literal data on the wire. The client sends an unresolved plan as a Protocol Buffers message, which a Clojure client can build from ordinary maps and vectors.
+
+```shot
+{:focus [:repl :scala :driver] :text :left :step 8}
+```
+
+## Calling Scala from Clojure
+
+The ideas line up, but the implementation is where friction starts. Spark is written in Scala, and calling Scala from Clojure means calling the bytecode the Scala compiler emits, which doesn't always look like the Scala source. A Scala `object` is reached through a static `MODULE$` field. Varargs parameters are Scala `Seq`s unless they're annotated for Java. Scala collections, `Option` and `Tuple2` must be converted to and from Clojure's equivalents. Implicit parameters, such as the `Encoder` a typed `Dataset` needs, must be passed explicitly, and default arguments become separate synthetic methods. Spark's artifacts are also built per Scala version (`spark-sql_2.12`, `spark-sql_2.13`), and every Scala library on the classpath must match the cluster's.
+
+Spark softens some of this. It has a Java API for RDDs (`JavaSparkContext`, `JavaRDD` and the function interfaces in `org.apache.spark.api.java.function`), and the DataFrame API annotates most varargs methods for Java. [Flambo](https://github.com/sorenmacbeth/flambo), [Sparkling](https://github.com/gorillalabs/sparkling) and [Sparkplug](https://github.com/amperity/sparkplug) wrap the Java RDD API. [Geni](https://github.com/zero-one-group/geni) wraps the DataFrame and Column API in Clojure functions that accept keywords, strings and collections.
+
+```clojure :tab "Clojure"
+(import '(org.apache.spark.sql Column functions))
+
+(-> df
+    (.groupBy "country" (into-array String []))
+    (.agg (.as (functions/count "*") "cities")
+          (into-array Column [])))
+```
+
+```scala :tab "Scala"
+df.groupBy("country").agg(count("*").as("cities"))
+```
+
+```shot
+{:focus [:jar :driver] :text :right :step 9}
+```
+
+## Compiled ahead of time, or as it loads
+
+Spark is a set of compiled jars, and a Spark application is expected to be one too. `spark-submit` takes a jar and a main class, and executors load the application's classes from that jar. Clojure libraries ship as source and are compiled as they load, and a namespace defined at the REPL exists only as classes in memory.
+
+To give Spark the classes it expects, Clojure projects compile ahead of time (AOT), which has costs of its own. AOT compilation also compiles every namespace the compiled one loads, libraries included, so your jar carries copies of their classes that can shadow other versions on the classpath. Classes compiled ahead of time can also go stale next to source reloaded at the REPL, at which point protocols and records defined in both no longer match. Flambo and Sparkling require AOT. Flambo's README says to AOT-compile every namespace that requires its API, and both libraries need their Kryo registration namespaces compiled ahead of time.
+
+```shot
+{:focus [:driver :ex1 :ex2 :ex3 :missing-class] :text :left :step 10}
+```
+
+## Code defined at the REPL never reaches the executors
+
+When a transformation takes a function, such as `map` on an RDD or a user-defined function (UDF) on a DataFrame, Spark serializes the function object on the driver and deserializes it on every executor. Deserializing an object needs its class. Clojure compiles each `fn` to a JVM class, but a function defined at the REPL is a class held by the REPL's dynamic class loader in the driver's memory. Executors can't find it, and the job fails.
+
+```text :panel missing-class
+Job aborted due to stage failure: Task 0 in stage 3.0 failed 4 times
+...
+Caused by: java.lang.ClassNotFoundException: user$eval2041$reify__2042
+    at java.net.URLClassLoader.findClass(URLClassLoader.java:445)
+    at org.apache.spark.util.Utils$.classForName(Utils.scala:239)
+```
+
+The class isn't all a Clojure function needs. Its body refers to vars such as `#'my.app/grade`, which are bound only after their namespace has loaded on the executor. A function class compiled ahead of time can load without its namespace, and then fails with "Attempting to call unbound fn".
+
+Spark has solved the first half of this for Scala. `spark-shell` writes the classes it compiles for each line to a directory that executors load classes from, and Spark Connect's Scala client uploads REPL class files to the server as session artifacts.
+
+```shot
+{:focus [:repl :driver :ex1 :ex2 :ex3] :text :right :step 10}
+```
+
+## How Clojure projects have handled it
+
+- **[Flambo](https://github.com/sorenmacbeth/flambo)** and **[Sparkling](https://github.com/gorillalabs/sparkling)** require AOT compilation and an uberjar. Both provide macros for defining serializable functions and use Kryo to serialize Clojure data. Flambo's last release targets Spark 2.
+- **[Powderkeg](https://github.com/HCADatalab/powderkeg)** offered a REPL against a real cluster with no AOT step, and treated the cluster as a place to run transducers. It supports Spark 1.5 to 2.1.
+- **[Sparkplug](https://github.com/amperity/sparkplug)** serializes each function together with the namespaces it depends on, found by reflecting on the function object. On the executor it requires those namespaces before calling the function, under a lock, because `require` isn't thread-safe.
+- **[Geni](https://github.com/zero-one-group/geni)** steers you toward Column expressions, which are part of the plan and ship no code. For Clojure UDFs over Spark Connect, it uploads Clojure's and Geni's jars and the source of the namespaces a function uses. Functions defined at the REPL work after an option that writes compiled classes to disk for upload.
+
+```shot
+{:focus [:repl :jar :driver] :text :left :step 10}
+```
+
+## Other friction
+
+- **Dependency conflicts.** Spark puts its own dependencies (Jackson, Guava, Netty, Protocol Buffers and a specific Scala) on the classpath of every driver and executor. A Clojure library that needs a different version fails at runtime, and the fixes are marking Spark as provided, shading, or Spark's experimental "user classpath first" settings.
+- **Converting data at every boundary.** Spark's `Row` is positional and its column names are strings, while Clojure code expects maps with keyword keys. Collecting results, building DataFrames from Clojure data and passing arguments to UDFs all need a conversion. Clojure's persistent collections in RDDs need Kryo registration, which is why Flambo and Sparkling ship registrators.
+- **An ecosystem built for other languages.** Spark's documentation, examples, notebooks and managed platforms assume Python, Scala, SQL or R. Clojure developers translate as they go.
+
+```shot
+{:focus [:repl :connect :driver] :text :right :step 11}
+```
+
+## Spark Connect changes the problem
+
+Spark Connect, added in Spark 3.4, moves most of these problems out of the client. A Connect client builds an unresolved plan, sends it to a Spark Connect server over gRPC, and receives results as Apache Arrow batches. The client needs only the protocol, not Spark's runtime, so Scala interop and Spark's dependencies stay on the server. Queries written with Spark's built-in functions ship no code at all. Shipping code defined at runtime remains a problem for UDFs, but it becomes uploading artifacts to a session rather than getting classes onto every executor's classpath.
+
+```shot
+{:focus [] :text :bottom :step 11}
+```
+
+## Where this leaves us
+
+Clojure and Spark agree on how data work should look: open data, generic functions, declarative pipelines and a live session. The friction comes from how Spark is packaged and how it ships code, and each Clojure project above has paid for it in a different place. Spark Connect makes most of that friction avoidable. Later posts follow Clark, a Clojure client for Spark Connect, through each of these problems.
