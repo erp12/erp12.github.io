@@ -9,8 +9,8 @@
  :outdated "This is a demo of the :outdated banner. `bb examples --check --latest` reports posts whose examples now behave differently."}
 
 ```clojure :scene
-{:nodes [{:id :client :label "Clojure client" :at [0 0] :size [2.2 1 2.2] :color :blue
-          :details "Clark in your REPL. It builds an **unresolved logical plan** as Clojure data and sends it to the server. Nothing runs locally."}]}
+{:meshes [{:id :client :label "Clojure client" :at [0 0] :size [2.2 1 2.2] :color :blue
+           :details "Clark in your REPL. It builds an **unresolved logical plan** as Clojure data and sends it to the server. Nothing runs locally."}]}
 ```
 
 This post shows every building block the blog has, so it doubles as a reference while writing. It's written in plain Markdown, and its scene is described in `clojure :scene` fences along the way. *The Clark calls are placeholders* (a stand-in `clark` namespace). Swap in the real API before treating any of it as documentation.
@@ -42,8 +42,8 @@ $ bb examples --check --latest   # report drift against the newest Clark
 ```
 
 ```clojure :scene
-{:nodes [{:id :server :label "Spark Connect server" :at [6 0] :size [2.4 1.8 2.4] :color :orange
-          :details "Runs inside the Spark driver. It resolves the plan against the catalog, optimizes it with Catalyst and schedules tasks on the executors."}]
+{:meshes [{:id :server :label "Spark Connect server" :at [6 0] :size [2.4 1.8 2.4] :color :orange
+           :details "Runs inside the Spark driver. It resolves the plan against the catalog, optimizes it with Catalyst and schedules tasks on the executors."}]
  :edges [{:from :client :to :server :color :blue :lane -0.45}]}
 ```
 
@@ -77,12 +77,12 @@ If a block has no captured output yet, the build prints a warning and the page s
 ```
 
 ```clojure :scene
-{:nodes [{:id :e1 :label "Executor" :at [10.5 -3] :size [1.4 0.8 1.4] :color :violet
-          :details "A JVM on a worker node. It runs the tasks for one stage at a time."}
-         {:id :e2 :label "Executor" :at [10.5 0] :size [1.4 0.8 1.4] :color :violet
-          :details "A JVM on a worker node. It runs the tasks for one stage at a time."}
-         {:id :e3 :label "Executor" :at [10.5 3] :size [1.4 0.8 1.4] :color :violet
-          :details "A JVM on a worker node. It runs the tasks for one stage at a time."}]
+{:meshes [{:id :e1 :label "Executor" :at [10.5 -3] :size [1.4 0.8 1.4] :color :violet
+           :details "A JVM on a worker node. It runs the tasks for one stage at a time."}
+          {:id :e2 :label "Executor" :at [10.5 0] :size [1.4 0.8 1.4] :color :violet
+           :details "A JVM on a worker node. It runs the tasks for one stage at a time."}
+          {:id :e3 :label "Executor" :at [10.5 3] :size [1.4 0.8 1.4] :color :violet
+           :details "A JVM on a worker node. It runs the tasks for one stage at a time."}]
  :edges [{:from :server :to :e1 :color :orange}
          {:from :server :to :e2 :color :orange}
          {:from :server :to :e3 :color :orange}]}
@@ -108,11 +108,11 @@ Every form's printed output is shown, and the value of the last form. Query plan
 ```
 
 ```clojure :scene
-{:nodes [{:id :store :label "Object storage" :shape :cylinder :at [15 0] :size [2.2 1.4 2.2] :color :green
-          :details "Parquet files in S3, GCS or HDFS. Each executor reads only the partitions assigned to it."}]
- :edges [{:from :store :to :e1 :color :green}
-         {:from :store :to :e2 :color :green}
-         {:from :store :to :e3 :color :green}]}
+{:meshes [{:id :store :label "Object storage" :shape :cylinder :at [15 0] :size [2.2 1.4 2.2] :color :green
+           :details "Parquet files in S3, GCS or HDFS. Each executor reads only the partitions assigned to it."}]
+ :edges [{:from :store :to :e1 :color :green :speed 1.5 :packet {:shape :cylinder :size [0.4 0.2 0.4]}}
+         {:from :store :to :e2 :color :green :speed 1.5 :packet {:shape :cylinder :size [0.4 0.2 0.4]}}
+         {:from :store :to :e3 :color :green :speed 1.5 :packet {:shape :cylinder :size [0.4 0.2 0.4]}}]}
 ```
 
 ## Hand-written output
@@ -136,7 +136,7 @@ Sometimes running the code isn't practical, for example an illustrative cluster 
 ```
 
 ```clojure :scene
-{:edges [{:from :server :to :client :color :violet :lane 0.45 :packet :batch}]}
+{:edges [{:from :server :to :client :color :violet :lane 0.45 :packet {:size [0.5 0.28 0.36]}}]}
 ```
 
 ## Clark next to PySpark
@@ -167,7 +167,7 @@ from pyspark.sql import functions as F
 
 ## The scene
 
-Each section is a step of the scene. A `clojure :scene` fence anywhere in a section adds blocks, with a position, size and colour, and the edges between them. They appear when the reader reaches that section and stay for the rest of the post. Click a block to read its `:details`. A code fence tagged `:panel` and an id, like the one shown in the scene here, is lifted out of the text and placed in the scene at the `:at` on its fence:
+Each section is a step of the scene. A `clojure :scene` fence anywhere in a section adds meshes, with a position, size and colour, and the edges between them. They appear when the reader reaches that section and stay for the rest of the post. Click a mesh to read its `:details`. Packets travel along each edge: `:packet` describes their shape like any other mesh, or is `false` for none, and `:speed` sets how fast they move. A code fence tagged `:panel` and an id, like the one shown in the scene here, is lifted out of the text and placed in the scene at the `:at` on its fence:
 
 ````markdown :panel scene :title "index.md" :at [3 3.5 -7] :width 8
 ```clojure :shot
@@ -175,8 +175,8 @@ Each section is a step of the scene. A `clojure :scene` fence anywhere in a sect
 ```
 
 ```clojure :scene
-{:nodes [{:id :server :label "Spark Connect server"
-          :at [6 0] :size [2.4 1.8 2.4] :color :orange}]
+{:meshes [{:id :server :label "Spark Connect server"
+           :at [6 0] :size [2.4 1.8 2.4] :color :orange}]
  :edges [{:from :client :to :server :color :blue}]}
 ```
 

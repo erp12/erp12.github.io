@@ -5,10 +5,10 @@
  :draft   true}
 
 ```clojure :scene
-{:nodes [{:id :client :label "Clojure client" :at [0 0] :size [2.2 1 2.2] :color :blue
-          :details "Clark in your REPL. It builds an **unresolved logical plan** as Clojure data and sends it to the server."}
-         {:id :server :label "Spark Connect server" :at [6 0] :size [2.4 1.8 2.4] :color :orange
-          :details "Runs inside the Spark driver. It resolves the plan, optimizes it with Catalyst and schedules tasks."}]}
+{:meshes [{:id :client :label "Clojure client" :at [0 0] :size [2.2 1 2.2] :color :blue
+           :details "Clark in your REPL. It builds an **unresolved logical plan** as Clojure data and sends it to the server."}
+          {:id :server :label "Spark Connect server" :at [6 0] :size [2.4 1.8 2.4] :color :orange
+           :details "Runs inside the Spark driver. It resolves the plan, optimizes it with Catalyst and schedules tasks."}]}
 ```
 
 Every post on this blog is told over one 3D scene. As you scroll, the camera moves to the part of the scene the text is talking about, and the code lives in the scene too. Click any block for details, or press **Present** to step through it like a talk. The Clark calls are placeholders.
@@ -66,14 +66,14 @@ HashAggregate(keys=[country], functions=[count(name)])
 ```
 
 ```clojure :scene
-{:nodes [{:id :e1 :label "Executor" :at [10.5 -3] :size [1.4 0.8 1.4] :color :violet
-          :details "A JVM on a worker node that runs tasks for one stage at a time."}
-         {:id :e2 :label "Executor" :at [10.5 0] :size [1.4 0.8 1.4] :color :violet
-          :details "A JVM on a worker node that runs tasks for one stage at a time."}
-         {:id :e3 :label "Executor" :at [10.5 3] :size [1.4 0.8 1.4] :color :violet
-          :details "A JVM on a worker node that runs tasks for one stage at a time."}
-         {:id :store :label "Object storage" :shape :cylinder :at [15 0] :size [2.2 1.4 2.2] :color :green
-          :details "Parquet files in object storage. Each executor reads only its own partitions."}]
+{:meshes [{:id :e1 :label "Executor" :at [10.5 -3] :size [1.4 0.8 1.4] :color :violet
+           :details "A JVM on a worker node that runs tasks for one stage at a time."}
+          {:id :e2 :label "Executor" :at [10.5 0] :size [1.4 0.8 1.4] :color :violet
+           :details "A JVM on a worker node that runs tasks for one stage at a time."}
+          {:id :e3 :label "Executor" :at [10.5 3] :size [1.4 0.8 1.4] :color :violet
+           :details "A JVM on a worker node that runs tasks for one stage at a time."}
+          {:id :store :label "Object storage" :shape :cylinder :at [15 0] :size [2.2 1.4 2.2] :color :green
+           :details "Parquet files in object storage. Each executor reads only its own partitions."}]
  :edges [{:from :server :to :e1 :color :orange}
          {:from :server :to :e2 :color :orange}
          {:from :server :to :e3 :color :orange}
@@ -91,7 +91,7 @@ The driver splits the work into tasks. Each executor reads only the Parquet file
 ```
 
 ```clojure :scene
-{:edges [{:from :server :to :client :color :violet :lane 0.45 :packet :batch}]}
+{:edges [{:from :server :to :client :color :violet :lane 0.45 :packet {:size [0.5 0.28 0.36]}}]}
 ```
 
 ## Results stream back

@@ -485,7 +485,7 @@
   .c-tabs__tab.is-active { background: var(--code-bg); color: var(--syntax-fg); }
   .c-tabs__panel > .c-code { margin: 0; border-top-left-radius: 0; }
 
-  /* --- the scene: block labels and the details dialog --- */
+  /* --- the scene: mesh labels and the details dialog --- */
   .c-scene__label {
     font-family: var(--font-mono);
     font-size: 0.68rem;
