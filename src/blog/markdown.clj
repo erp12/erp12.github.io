@@ -239,16 +239,19 @@
     v))
 
 (defn- panels
-  "The panel code blocks among `nodes`, as {:id … :at … :width … :tilt …}."
+  "The panel code blocks among `nodes`, as {:id … :at … :width … :tilt …}.
+  The id and tilt are written as symbols, since a keyword after an option
+  would read as a flag."
   [nodes]
   (for [node (tree-seq map? #(concat (:content %) (:items %)) {:content nodes})
-        :let [{:keys [panel] :as opts} (get-in node [::info :opts])]
+        :let [{:keys [panel tilt] :as opts} (get-in node [::info :opts])]
         :when (and (code-node? node) panel)]
-    (if (true? panel)
-      (throw (ex-info (str "A code fence in " (post-path) " has `:panel` without an id. Write the id without "
-                           "a colon, as in `:panel query`: `" (:info node) "`")
-                      {:info (:info node)}))
-      (assoc (select-keys opts [:at :width :tilt :step]) :id (keyword (str panel))))))
+    (do (doseq [[k v example] [[:panel panel "query"] [:tilt tilt "upright-left"]] :when (true? v)]
+          (throw (ex-info (str "A code fence in " (post-path) " has `" k "` without a value. Write the value "
+                               "without a colon, as in `" k " " example "`: `" (:info node) "`")
+                          {:info (:info node)})))
+        (cond-> (assoc (select-keys opts [:at :width :step]) :id (keyword (str panel)))
+          tilt (assoc :tilt (keyword (str tilt)))))))
 
 (defn sections
   "Splits a post at its top-level ```shot fences. Returns
