@@ -84,7 +84,7 @@ function loadLogo(group, n) {
   });
 }
 
-// A block: a box, cylinder or extruded SVG, with an HTML label.
+// A block: a box, cylinder or extruded SVG, with an HTML label if the node has one.
 function makeBlock(n) {
   const [w, h, d] = n.size;
   let block;
@@ -99,14 +99,17 @@ function makeBlock(n) {
     block = solid(geo, n.color);
   }
   block.position.set(n.at[0], 0, n.at[1]);
-  const el = document.createElement('div');
-  el.className = 'c-scene__label';
-  el.textContent = n.label;
-  const label = new CSS2DObject(el);
-  label.position.set(0, h + 0.35, 0);
-  label.center.set(0.5, 1);
-  block.add(label);
-  Object.assign(block.userData, { node: n, label: el });
+  block.userData.node = n;
+  if (n.label) {
+    const el = document.createElement('div');
+    el.className = 'c-scene__label';
+    el.textContent = n.label;
+    const label = new CSS2DObject(el);
+    label.position.set(0, h + 0.35, 0);
+    label.center.set(0.5, 1);
+    block.add(label);
+    block.userData.label = el;
+  }
   return block;
 }
 
@@ -203,7 +206,7 @@ export function buildWorld(scene, spec, panels, themeEl) {
     corners[n.id] = blockCorners(n);
     growers.push({ object: mesh, step: n.step, grow: 0, apply(g) {
       mesh.scale.y = Math.max(g, 0.001);
-      mesh.userData.label.classList.toggle('is-on', g > 0.9);
+      mesh.userData.label?.classList.toggle('is-on', g > 0.9);
     } });
   }
   const slabColor = cssVar(themeEl, '--code-bg');
