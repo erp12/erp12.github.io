@@ -213,3 +213,36 @@ A mesh can hold other meshes. `:shape :seq` draws its `:entries` as a chain, and
             {:shape :seq :color :green
              :entries [{:color :sand} {:color :sand}]}]]}
 ```
+
+```clojure :shot
+{:focus [:batch :stream] :text :left}
+```
+
+```clojure :scene
+{:meshes [{:id :batch :label "Batch" :shape :region :at [10 10] :size [5 4] :color :green}
+          {:id :stream :label "Streaming" :shape :region :label-side :front :at [12.5 11.5] :size [5 4] :color :orange}
+          {:id :table :label "Table" :shape :grid :at [11.25 10.9] :size [1.5 0.3 1.5]
+           :cells [[:blue :blue :violet]
+                   [nil nil nil]
+                   [:blue :blue :violet]]
+           :details "A table used by both, with its middle row filtered out."}]}
+```
+
+## Tables and regions
+
+`:shape :grid` draws a table from rows of colours, with `nil` for an empty cell. `:shape :region` tints an area of the ground, to group the meshes that stand on it. Regions can overlap, so a mesh can belong to two of them:
+
+```clojure
+{:meshes [{:id :batch :label "Batch"
+           :shape :region :at [10 10]
+           :size [5 4] :color :green}
+          {:id :stream :label "Streaming"
+           :shape :region :at [12.5 11.5]
+           :size [5 4] :color :orange
+           :label-side :front}
+          {:id :table :label "Table" :shape :grid
+           :at [11.25 10.9] :size [1.5 0.3 1.5]
+           :cells [[:blue :blue :violet]
+                   [nil nil nil]
+                   [:blue :blue :violet]]}]}
+```
