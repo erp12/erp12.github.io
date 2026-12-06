@@ -21,7 +21,7 @@
         (string? c)  c
         :else        (:slate palette)))
 
-(def ^:private collections #{:seq :map :set})
+(def ^:private collections #{:seq :map})
 (def ^:private shapes (into #{:box :cylinder :svg} collections))
 (def ^:private svg-tilts #{:flat :upright-left :upright-right})
 
@@ -41,7 +41,7 @@
     (when-not (shapes shape)
       (fail! (str "has :shape " (pr-str shape) ", but :shape is one of " (str/join ", " (sort shapes)))))
     (when (and entries (not (collections shape)))
-      (fail! (str "has :entries, which only " (str/join ", " (sort collections)) " meshes take")))
+      (fail! (str "has :entries, which only " (str/join " and " (sort collections)) " meshes take")))
     (case shape
       :svg
       (do (when-not (and (string? src) (fs/exists? (fs/path dir src)))
@@ -50,11 +50,11 @@
             (fail! (str "has :tilt " tilt ", but an SVG mesh's :tilt is one of " (str/join ", " (sort svg-tilts)))))
           (assoc mesh :src (str url src)))
 
-      (:seq :map :set)
+      (:seq :map)
       (do (when size
             (fail! (str "has :size, but the size of a " shape " follows from its :entries")))
-          (when-not (sequential? entries)
-            (fail! (str "needs :entries, a vector of " (if (= :map shape) "[key value] pairs of meshes" "meshes"))))
+          (when-not (and (sequential? entries) (seq entries))
+            (fail! (str "needs :entries, a vector of one or more " (if (= :map shape) "[key value] pairs of meshes" "meshes"))))
           (assoc mesh :entries
                  (vec (map-indexed
                        (fn [i e]

@@ -91,114 +91,47 @@ function loadSvg(group, m) {
   });
 }
 
-// Collections are trays that hold their entries. Dimensions of a tray:
-const FLOOR = 0.1; // thickness of the floor
-const LIP = 0.14;  // height of the rim and of dividers above the floor
-const RIM = 0.08;  // thickness of the rim and of dividers
-const GAP = 0.18;  // space around entries
+// A collection is a series of platforms, one under each entry.
+const PLATFORM = 0.15; // height of a platform
+const MARGIN = 0.15;   // between what stands on a platform and its edges, and between a key and its value
+const GAP = 0.35;      // between platforms; wide enough to see past the platform in front, which hides 1.4 times its height
 
-const sum = (ns) => ns.reduce((a, b) => a + b, 0);
-const widest = (meshes) => Math.max(0, ...meshes.map((m) => m.userData.size[0]));
-const deepest = (meshes) => Math.max(0, ...meshes.map((m) => m.userData.size[2]));
-
-// The centres of consecutive spans of `lengths`, `gap` apart and centred on 0,
-// and their total length.
-function spread(lengths, gap) {
-  const total = sum(lengths) + gap * Math.max(lengths.length - 1, 0);
-  let edge = -total / 2;
-  const centres = lengths.map((l) => { edge += l + gap; return edge - gap - l / 2; });
-  return { centres, total };
-}
-
-// A bar lying along `axis` ('x' or 'z').
-function bar(axis, length, height, thickness, color) {
-  const [w, d] = axis === 'x' ? [length, thickness] : [thickness, length];
-  return solid(new THREE.BoxGeometry(w, height, d).translate(0, height / 2, 0), color);
-}
-
-// Each layout places a collection's entries on the floor of its tray, and
-// returns the space they take (w by d), the radius of the tray's corners, and
-// any extra parts that stand on the floor.
-const layouts = {
-  // A row of compartments, in order.
-  seq(entries, color) {
-    const gap = 2 * GAP + RIM, d = deepest(entries);
-    const { centres, total } = spread(entries.map((e) => e.userData.size[0]), gap);
-    entries.forEach((e, i) => { e.position.x = centres[i]; });
-    const extras = entries.slice(1).map((e) => {
-      const divider = bar('z', d + 2 * GAP, LIP, RIM, color);
-      divider.position.x = e.position.x - (e.userData.size[0] + gap) / 2;
-      return divider;
-    });
-    return { w: total, d, radius: 0, extras };
-  },
-  // A row per entry: the key, joined to its value. Keys and values line up in columns.
-  map(entries, color) {
-    const keyW = widest(entries.map(([k]) => k)), w = keyW + 2 * GAP + widest(entries.map(([, v]) => v));
-    const { centres, total } = spread(entries.map(deepest), GAP);
-    const extras = entries.map(([k, v], i) => {
-      k.position.set((keyW - w) / 2, 0, centres[i]);
-      v.position.set(keyW + 2 * GAP + (v.userData.size[0] - w) / 2, 0, centres[i]);
-      const link = bar('x', v.position.x - k.position.x, LIP / 2, RIM, color);
-      link.position.set((k.position.x + v.position.x) / 2, 0, centres[i]);
-      return link;
-    });
-    return { w, d: total, radius: 0.3, extras };
-  },
-  // A round cluster, in no order.
-  set(entries) {
-    const count = Math.round(Math.sqrt(entries.length));
-    const rows = Array.from({ length: count }, (_, r) => entries.filter((_, i) => Math.floor((i * count) / entries.length) === r));
-    const zs = spread(rows.map(deepest), GAP).centres;
-    rows.forEach((row, r) => {
-      const xs = spread(row.map((e) => e.userData.size[0]), GAP).centres;
-      row.forEach((e, i) => e.position.set(xs[i], 0, zs[r]));
-    });
-    // The smallest circle round every entry's corners, found by stepping its
-    // centre toward the farthest corner in ever smaller steps.
-    const corners = entries.flatMap(({ position: { x, z }, userData: { size: [w, , d] } }) =>
-      [[-w, -d], [w, -d], [w, d], [-w, d]].map(([dx, dz]) => new THREE.Vector2(x + dx / 2, z + dz / 2)));
-    const centre = new THREE.Vector2();
-    const farthest = () => corners.reduce((a, b) => (b.distanceTo(centre) > a.distanceTo(centre) ? b : a), centre);
-    for (let i = 2; i < 200; i++) centre.lerp(farthest(), 1 / i);
-    const reach = farthest().distanceTo(centre);
-    for (const { position } of entries) position.set(position.x - centre.x, 0, position.z - centre.y);
-    return { w: 2 * reach, d: 2 * reach, radius: Infinity, extras: [] };
-  },
-};
-
-// A w by d rectangle centred on 0 with rounded corners, or a circle when
-// `radius` is at least half of both.
-function outline(w, d, radius) {
-  const x = w / 2, y = d / 2, r = Math.min(radius, x, y);
-  const shape = new THREE.Shape();
-  if (!r) return shape.setFromPoints([[-x, -y], [x, -y], [x, y], [-x, y]].map(([a, b]) => new THREE.Vector2(a, b)));
-  if (r === x && r === y) return shape.absarc(0, 0, r, 0, 2 * Math.PI);
-  [[x - r, r - y], [x - r, y - r], [r - x, y - r], [r - x, r - y]]
-    .forEach(([cx, cy], i) => shape.absarc(cx, cy, r, (i - 1) * Math.PI / 2, i * Math.PI / 2));
-  shape.closePath();
-  return shape;
-}
-
-// Fills `group` with a collection: its tray in `m.color`, with a paler floor,
-// and its entries, which are meshes themselves. Returns its size and the
-// entries' meshes, with a map's keys and values in one list.
+// Fills `group` with a collection. A seq's platforms run left to right. A
+// map's run back to front, each holding a key on the left and its value on the
+// right. Returns the collection's size and the meshes of its entries, with a
+// map's keys and values in one list.
 function fillCollection(group, m) {
-  const entries = m.entries.map((e) => (Array.isArray(e) ? e.map(makeMesh) : makeMesh(e)));
-  const { w, d, radius, extras } = layouts[m.shape](entries, m.color);
-  const inner = [w, d].map((n) => Math.max(n, 0.5) + 2 * GAP), outer = inner.map((n) => n + 2 * RIM);
-  const raise = (shape, height) =>
-    new THREE.ExtrudeGeometry(shape, { depth: height, bevelEnabled: false, curveSegments: 24 }).rotateX(-Math.PI / 2);
-  const floor = solid(raise(outline(...inner, radius), FLOOR), new THREE.Color(m.color).lerp(new THREE.Color('white'), 0.6));
-  floor.receiveShadow = true;
-  const rim = outline(...outer, radius && radius + RIM);
-  rim.holes.push(outline(...inner, radius));
-  const all = entries.flat();
-  const contents = new THREE.Group();
-  contents.position.y = FLOOR;
-  if (all.length) contents.add(...all, ...extras);
-  group.add(floor, solid(raise(rim, FLOOR + LIP), m.color), contents);
-  return { size: [outer[0], FLOOR + Math.max(LIP, ...all.map((e) => e.userData.size[1])), outer[1]], entries: all };
+  const isMap = m.shape === 'map';
+  const contents = m.entries.map((e) => (isMap ? e : [e]).map((part) => makeMesh(part)));
+  const entries = contents.flat();
+  const largest = (meshes, axis) => Math.max(...meshes.map((e) => e.userData.size[axis]));
+  let footprints; // [width, depth] of each platform
+  if (isMap) {
+    const keyW = largest(contents.map(([k]) => k), 0), valueW = largest(contents.map(([, v]) => v), 0);
+    const w = keyW + valueW + 3 * MARGIN;
+    for (const [k, v] of contents) {
+      k.position.x = -w / 2 + MARGIN + keyW / 2;
+      v.position.x = -w / 2 + 2 * MARGIN + keyW + v.userData.size[0] / 2;
+    }
+    footprints = contents.map((pair) => [w, largest(pair, 2) + 2 * MARGIN]);
+  } else {
+    const d = largest(entries, 2) + 2 * MARGIN;
+    footprints = entries.map((e) => [e.userData.size[0] + 2 * MARGIN, d]);
+  }
+  const along = isMap ? 1 : 0; // the side of a footprint that the series runs along
+  const length = footprints.reduce((sum, f) => sum + f[along], GAP * (footprints.length - 1));
+  let edge = -length / 2;
+  footprints.forEach(([w, d], i) => {
+    const platform = solid(new THREE.BoxGeometry(w, PLATFORM, d).translate(0, PLATFORM / 2, 0), m.color);
+    platform.receiveShadow = true;
+    platform.position[isMap ? 'z' : 'x'] = edge + footprints[i][along] / 2;
+    edge += footprints[i][along] + GAP;
+    for (const e of contents[i]) e.position.y = PLATFORM;
+    platform.add(...contents[i]);
+    group.add(platform);
+  });
+  const [w, d] = footprints[0], h = PLATFORM + largest(entries, 1);
+  return { size: isMap ? [w, h, length] : [length, h, d], entries };
 }
 
 // A mesh defined by a post: a box, cylinder, extruded SVG or collection
@@ -248,9 +181,16 @@ function tint(mesh, on) {
 
 // An edge: an L-shaped track on the ground from one mesh to another, with
 // copies of its payload, if it has one, travelling along it.
-function makeFlow(e, from, to) {
-  const y = 0.04, midX = (from.x + to.x) / 2;
-  const pts = [[from.x, from.z], [midX, from.z], [midX, to.z], [to.x, to.z]]
+function makeFlow(e, fromMesh, toMesh) {
+  const from = fromMesh.position, to = toMesh.position;
+  // Tracks run to the middle of a mesh, which hides the end, but stop at the
+  // side of a collection, where they would show between its platforms.
+  const side = ({ userData: { spec, size } }) => (spec.entries ? size[0] / 2 : 0);
+  const dir = Math.sign(to.x - from.x);
+  let startX = from.x + dir * side(fromMesh), endX = to.x - dir * side(toMesh);
+  if (dir * (endX - startX) <= 0) [startX, endX] = [from.x, to.x]; // no room between their sides
+  const y = 0.04, midX = (startX + endX) / 2;
+  const pts = [[startX, from.z], [midX, from.z], [midX, to.z], [endX, to.z]]
     .map(([x, z]) => new THREE.Vector3(x, y, z + e.lane));
   const path = new THREE.CurvePath();
   for (let i = 0; i < pts.length - 1; i++)
@@ -339,7 +279,7 @@ export function buildWorld(scene, spec, panels, themeEl) {
     corners[p.id] = c;
     growers.push({ object: holder, step: p.step, grow: 0, apply: (g) => holder.scale.setScalar(Math.max(g, 0.001)) });
   }
-  const flows = spec.edges.map((e) => makeFlow(e, byId[e.from].position, byId[e.to].position));
+  const flows = spec.edges.map((e) => makeFlow(e, byId[e.from], byId[e.to]));
   for (const f of flows) scene.add(f.group);
   const lastEdgeStep = flows.reduce((m, f) => Math.max(m, f.edge.step), 0);
 

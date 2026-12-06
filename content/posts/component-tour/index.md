@@ -188,7 +188,7 @@ Each section is a step of the scene. A `clojure :scene` fence anywhere in a sect
 Each section starts with a `clojure :shot` fence naming what the camera frames and where the text sits (`:left`, `:right` or `:bottom`). Press **Present** to show one section at a time, stepped with the arrow keys, for giving a post as a talk.
 
 ```clojure :shot
-{:focus [:rows :row :tags] :text :right}
+{:focus [:rows :row] :text :right}
 ```
 
 ```clojure :scene
@@ -197,14 +197,12 @@ Each section starts with a `clojure :shot` fence naming what the camera frames a
           {:id :row :label "Map" :shape :map :at [0.5 12.5] :color :blue
            :entries [[{:shape :cylinder :color :violet} {:size [0.8 0.3 0.5] :color :violet}]
                      [{:shape :cylinder :color :sand}
-                      {:shape :seq :color :green :entries [{:color :sand} {:color :sand}]}]]}
-          {:id :tags :label "Set" :shape :set :at [5 12.5] :color :orange
-           :entries [{:color :violet} {:shape :cylinder :color :sand} {:color :slate}]}]}
+                      {:shape :seq :color :green :entries [{:color :sand} {:color :sand}]}]]}]}
 ```
 
 ## Data structures
 
-A mesh can hold other meshes. `:shape :seq`, `:map` and `:set` draw a tray around their `:entries`, which are meshes without a position, or `[key value]` pairs of them for a map. The tray arranges its entries and takes its size from them, and an entry can be another collection:
+A mesh can hold other meshes. `:shape :seq` and `:shape :map` stand each of their `:entries` on a platform. Entries are meshes without a position, or `[key value]` pairs of them for a map. The platforms are arranged and sized to fit, and an entry can be another collection:
 
 ```clojure
 {:id :row :label "Map" :shape :map
