@@ -92,9 +92,9 @@ function loadSvg(group, m) {
 }
 
 // Collections stand their entries on a series of platforms joined by a rail.
-const PLATFORM = 0.15; // height of platforms and rails
+const PLATFORM = 0.06; // height of platforms and rails; just enough to cover the track of an edge
 const MARGIN = 0.15;   // between what stands on a platform and its edges
-const GAP = 0.5;       // between platforms; wide enough for a map's rail to show behind the key in front
+const GAP = 0.3;       // between platforms; wide enough for a map's rail to show behind the key in front
 const RAIL = 0.12;     // width of rails
 
 const largest = (meshes, axis) => Math.max(...meshes.map((m) => m.userData.size[axis]));
