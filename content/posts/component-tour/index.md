@@ -44,7 +44,7 @@ $ bb examples --check --latest   # report drift against the newest Clark
 ```clojure :scene
 {:meshes [{:id :server :label "Spark Connect server" :at [6 0] :size [2.4 1.8 2.4] :color :orange
            :details "Runs inside the Spark driver. It resolves the plan against the catalog, optimizes it with Catalyst and schedules tasks on the executors."}]
- :edges [{:from :client :to :server :color :blue :lane -0.45}]}
+ :edges [{:from :client :to :server :color :blue :lane -0.45 :payload {}}]}
 ```
 
 ## Evaluated code
@@ -83,9 +83,9 @@ If a block has no captured output yet, the build prints a warning and the page s
            :details "A JVM on a worker node. It runs the tasks for one stage at a time."}
           {:id :e3 :label "Executor" :at [10.5 3] :size [1.4 0.8 1.4] :color :violet
            :details "A JVM on a worker node. It runs the tasks for one stage at a time."}]
- :edges [{:from :server :to :e1 :color :orange}
-         {:from :server :to :e2 :color :orange}
-         {:from :server :to :e3 :color :orange}]}
+ :edges [{:from :server :to :e1 :color :orange :payload {}}
+         {:from :server :to :e2 :color :orange :payload {}}
+         {:from :server :to :e3 :color :orange :payload {}}]}
 ```
 
 ## Plans and collected rows
@@ -167,7 +167,7 @@ from pyspark.sql import functions as F
 
 ## The scene
 
-Each section is a step of the scene. A `clojure :scene` fence anywhere in a section adds meshes, with a position, size and colour, and the edges between them. They appear when the reader reaches that section and stay for the rest of the post. Click a mesh to read its `:details`. Payloads travel along each edge: `:payload` describes their shape like any other mesh, or is `false` for none, and `:speed` sets how fast they move. A code fence tagged `:panel` and an id, like the one shown in the scene here, is lifted out of the text and placed in the scene at the `:at` on its fence:
+Each section is a step of the scene. A `clojure :scene` fence anywhere in a section adds meshes, with a position, size and colour, and the edges between them. They appear when the reader reaches that section and stay for the rest of the post. Click a mesh to read its `:details`. An edge with a `:payload` has shapes travelling along it: `:payload` describes them like any other mesh, with `{}` for a small cube, and `:speed` sets how fast they move. A code fence tagged `:panel` and an id, like the one shown in the scene here, is lifted out of the text and placed in the scene at the `:at` on its fence:
 
 ````markdown :panel scene :title "index.md" :at [3 3.5 -7] :width 8
 ```clojure :shot
@@ -177,7 +177,7 @@ Each section is a step of the scene. A `clojure :scene` fence anywhere in a sect
 ```clojure :scene
 {:meshes [{:id :server :label "Spark Connect server"
            :at [6 0] :size [2.4 1.8 2.4] :color :orange}]
- :edges [{:from :client :to :server :color :blue}]}
+ :edges [{:from :client :to :server :color :blue :payload {}}]}
 ```
 
 ```clojure :panel query :at [-3.5 2.4 2] :width 7

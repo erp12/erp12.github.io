@@ -40,17 +40,17 @@
 
 (defn- resolve-edge
   "Checks an edge's :payload and :speed and fills in what they leave out. The
-  result's :payload is a mesh, or nil for an edge with `:payload false`."
-  [{:keys [path] :as post} {:keys [from to color payload speed] :or {payload {} speed 0.72} :as edge}]
+  result's :payload is a mesh, or nil for an edge without one."
+  [{:keys [path] :as post} {:keys [from to color payload speed] :or {payload false speed 0.72} :as edge}]
   (let [what  (str "the edge from " from " to " to)
         fail! #(throw (ex-info (str path ": " what " " %) {:edge edge}))]
     (when-not (or (false? payload) (map? payload))
       (fail! (str "has :payload " (pr-str payload) ", but :payload is a mesh, such as "
-                  "{:shape :cylinder :size [0.4 0.2 0.4]}, or false for no payloads")))
+                  "{:shape :cylinder :size [0.4 0.2 0.4]}, or false for none")))
     (when-let [ks (and payload (seq (filter payload [:id :at :details])))]
       (fail! (str "has a :payload with " (str/join ", " ks) ", which payloads don't take")))
     (when-not (and (number? speed) (pos? speed))
-      (fail! (str "has :speed " (pr-str speed) ", but :speed is a positive number. Use :payload false for no payloads")))
+      (fail! (str "has :speed " (pr-str speed) ", but :speed is a positive number")))
     (assoc edge
            :speed speed
            :payload (when payload
