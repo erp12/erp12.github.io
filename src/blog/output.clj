@@ -1,0 +1,145 @@
+(ns blog.output
+  "Renders example output as HTML: what `bb examples` captured (the shapes
+  are listed in examples/src/blog/examples/present.clj) or what an ```output
+  fence holds."
+  (:require [blog.highlight :as hl]
+            [blog.spark-text :as spark]
+            [clojure.edn :as edn]
+            [clojure.string :as str]))
+
+(defn- cell [v]
+  (cond
+    (nil? v)    [:span {:class "c-table__null"} "null"]
+    (= "null" v) [:span {:class "c-table__null"} "null"]
+    :else       (str v)))
+
+(defn- numeric? [v]
+  (or (number? v)
+      (and (string? v) (re-matches #"-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?" v))))
+
+(defn table
+  "HTML table for a dataframe-ish value. Columns are strings or
+  {:name … :type …} maps; numeric columns are right-aligned."
+  [{:keys [columns rows note total]}]
+  (let [cols    (mapv #(if (map? %) % {:name (str %)}) columns)
+        numeric (set (for [[i _] (map-indexed vector cols)
+                           :when (and (seq rows)
+                                      (every? #(let [v (nth % i nil)] (or (nil? v) (= "null" v) (numeric? v))) rows))]
+                       i))]
+    [:div {:class "c-table"}
+     [:div {:class "c-table__scroll"}
+      [:table
+       [:thead
+        [:tr (for [{:keys [name type]} cols]
+               [:th [:span {:class "c-table__col"} name]
+                (when type [:span {:class "c-table__type"} type])])]]
+       [:tbody
+        (for [row rows]
+          [:tr (for [[i v] (map-indexed vector row)]
+                 [:td (when (numeric i) {:class "is-num"}) (cell v)])])]]]
+     (when (or note total)
+       [:div {:class "c-table__note"}
+        (or note (str (count rows) " of " total " rows"))])]))
+
+(defn- schema-fields [fields]
+  [:ul {:class "c-schema__fields"}
+   (for [{:keys [name type nullable fields]} fields]
+     [:li
+      [:span {:class "c-schema__name"} name]
+      [:span {:class "c-schema__type"} type]
+      (when-not nullable [:span {:class "c-schema__req" :title "not nullable"} "not null"])
+      (when (seq fields) (schema-fields fields))])])
+
+(defn schema [{:keys [fields]}]
+  [:div {:class "c-schema"}
+   [:div {:class "c-schema__root"} "root"]
+   (schema-fields fields)])
+
+(defn plan [{:keys [text]}]
+  [:div {:class "c-plan"}
+   (for [{:keys [kind] :as line} (spark/plan-lines text)]
+     (if (= kind :header)
+       [:div {:class "c-plan__header"} (:text line)]
+       [:div {:class "c-plan__line"}
+        [:span {:class "c-plan__tree"} (:tree line)]
+        (when (:op line) [:span {:class "c-plan__op"} (:op line)])
+        [:span {:class "c-plan__args"} (:rest line)]]))])
+
+(defn- labelled [label body]
+  [:div {:class "c-output__item"}
+   (when label [:div {:class "c-output__label"} label])
+   body])
+
+(defn- dataframe
+  "A table, with the exact text a reader would see in their REPL one click away."
+  [v raw]
+  (labelled "DataFrame"
+            (list (table v)
+                  (when raw
+                    [:details {:class "c-output__raw"}
+                     [:summary "Raw output"]
+                     [:pre raw]]))))
+
+(defn- render-segment [{:keys [kind] :as seg}]
+  (case kind
+    :text      [:pre {:class "c-output__text"} (:text seg)]
+    :dataframe (dataframe seg (:raw seg))
+    :schema    (labelled "Schema" (schema seg))
+    :plan      (labelled "Plan" (plan seg))))
+
+(defn render-text
+  "Text output, with any Spark tables, schemas and plans rendered as HTML."
+  [text]
+  (when-not (str/blank? text)
+    (map render-segment (spark/segments text))))
+
+(defn render-value
+  "One evaluated value. Kinds come from the runner's `present` multimethod."
+  [{:keys [kind] :as v}]
+  (case kind
+    (:nil :var) nil
+    :string    (let [segs (spark/segments (:text v))]
+                 (if (every? #(= :text (:kind %)) segs)
+                   (labelled "⇒" [:pre {:class "c-output__value"} (hl/highlight "clojure" (pr-str (:text v)))])
+                   (map render-segment segs)))
+    :dataframe (dataframe v (:raw v))
+    :schema    (labelled "Schema" (schema v))
+    :plan      (labelled "Plan" (plan v))
+    ;; :value and anything unknown: pretty-printed Clojure
+    (labelled "⇒" [:pre {:class "c-output__value"} (hl/highlight "clojure" (str/trimr (or (:text v) (pr-str v))))])))
+
+(defn render-error [{:keys [class message]}]
+  [:div {:class "c-output__error"}
+   [:span {:class "c-output__error-class"} class]
+   [:span message]])
+
+(defn render-form
+  "Output of one evaluated form: stdout, then the error or value."
+  [{:keys [out value error]}]
+  (concat (render-text out)
+          (when error [(render-error error)])
+          (when value [(render-value value)])))
+
+(defn render-captured
+  "Output for a whole block: every form's stdout and errors, and the value of
+  the last form (earlier values are usually defs)."
+  [{:keys [forms]}]
+  (let [last-i (dec (count forms))]
+    (mapcat (fn [i form] (render-form (cond-> form (not= i last-i) (dissoc :value))))
+            (range) forms)))
+
+(defn render-manual
+  "A hand-written ```output block. `edn?` means `text` is an EDN value map
+  ({:kind :dataframe :columns … :rows …}); otherwise it is plain text."
+  [text edn?]
+  (if edn?
+    (render-value (edn/read-string text))
+    (render-text text)))
+
+(defn panel
+  "Wraps rendered output under a code block, or nil if there is none.
+  `source` is :captured or :manual; hand-written output is labelled as such."
+  [content source]
+  (when (seq (remove nil? content))
+    [:div {:class "c-output not-prose" :data-source (name source)}
+     content]))
