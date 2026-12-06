@@ -20,26 +20,26 @@ Apache Spark is a dominante framework for distributed computing, especially for 
 Clojure and Apache Spark both run on the JVM, but sharing a runtime isn't why they fit together. Over its first few years, Spark's API moved from distributed collections of arbitrary objects to DataFrames: open, generic data transformed by a library of generic functions in declarative pipelines, often written interactively. Clojure has been built on those ideas from the start. This post walks through the similarities, then through the technical problems that make using Spark from Clojure harder than it should be, and the open source projects that have tried to solve them.
 
 ```clojure :scene
-{:meshes [{:id :spark-data :label "DataFrame rows" :shape :grid :at [-2.2 3] :size [4.8 0.3 3]
+{:meshes [{:id :spark-data :shape :grid :at [-3.7 3] :size [6.6 0.3 3.8]
+           :columns ["name" "population" "country"]
            :cells [[:violet :sand nil]
                    [:violet :sand :slate]
                    [:violet :sand nil]]}
-          {:id :clj-data :label "Vector of maps" :shape :seq :at [-2.2 -3] :color :green
+          {:id :clj-data :shape :seq :at [-3.7 -3] :color :green
            :entries [{:shape :map :color :blue
-                      :entries [[{:shape :cylinder :color :violet} {:size [0.8 0.3 0.5] :color :violet}]
-                                [{:shape :cylinder :color :sand} {:size [1 0.3 0.5] :color :sand}]]}
+                      :entries [[:name "Tokyo"]
+                                [:population 37194000]]}
                      {:shape :map :color :blue
-                      :entries [[{:shape :cylinder :color :violet} {:size [0.7 0.3 0.5] :color :violet}]
-                                [{:shape :cylinder :color :sand} {:size [1 0.3 0.5] :color :sand}]
-                                [{:shape :cylinder :color :slate} {:size [0.5 0.3 0.5] :color :slate}]]}
+                      :entries [[:name "Lisbon"]
+                                [:population 545923]
+                                [:country "PT"]]}
                      {:shape :map :color :blue
-                      :entries [[{:shape :cylinder :color :violet} {:size [0.7 0.3 0.5] :color :violet}]
-                                [{:shape :cylinder :color :sand} {:size [0.9 0.3 0.5] :color :sand}]]}]
-           :details "Three cities, each a map in one vector. A cylinder is a key, and the box beside it is its value. Keys of the same colour are the same key, and the middle map has one the others don't."}]}
+                      :entries [[:name "Delhi"]
+                                [:population 32941000]]}]}]}
 ```
 
 ```clojure :shot
-{:focus [:clj-data :spark-data] :text :right}
+{:focus [:clj-data :spark-data] :text :right :zoom 1.06}
 ```
 
 ## Open data built from generic types

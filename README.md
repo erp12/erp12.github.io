@@ -85,10 +85,11 @@ Options a shot leaves out carry over from the shot before. The build warns about
 A `clojure :scene` fence holds a map of `:meshes` and `:edges`. Both kinds of fence hold EDN and are tagged `clojure` so that editors and GitHub highlight them. A section can have several, and ids are unique across the post.
 
 - **Meshes** are the solid objects in the scene. `:label` is the text shown above the mesh; a mesh without one has no label. `:at [x z]` is the centre, `:size [width height depth]`, `:shape` is `:box` (default), `:cylinder`, `:svg`, or a grid, region or collection, described below. An `:svg` mesh extrudes the SVG file named by `:src` (next to `index.md`), each filled path in its own colour, fitted inside `:size`. A path drawn over earlier ones stands taller, so a background shape becomes a lower plate. Its `:tilt` lays it `:flat` (default, extruded upward) or stands it `:upright-left` or `:upright-right`, like a panel. `:color` is a palette keyword (`:blue :orange :violet :green :sand :red :slate`, see `src/blog/scene.clj`) or a CSS colour. `:details` is Markdown shown in a dialog when the mesh is clicked.
-- **Grids** are tables of coloured cells, for drawing rows and columns. Their `:shape` is `:grid`. `:cells` is a vector of rows from back to front, each a vector of colours from left to right. Every row has the same length. A `nil` cell is a low, pale tile, for a value that's missing or filtered out. Cells divide `:size` evenly, and `:color` is the colour of the base under them.
+- **Grids** are tables of coloured cells, for drawing rows and columns. Their `:shape` is `:grid`. `:cells` is a vector of rows from back to front, each a vector of colours from left to right. Every row has the same length. A `nil` cell is a low, pale tile, for a value that's missing or filtered out. `:columns` is an optional vector of strings that names the columns, in a row behind the cells. Cells divide the rest of `:size` evenly, and `:color` is the colour of the base under them.
 
   ```clojure
-  {:id :kept :label "Keep rows" :shape :grid :at [0 0] :size [1.5 0.3 1.5]
+  {:id :kept :label "Keep rows" :shape :grid :at [0 0] :size [4.5 0.3 3]
+   :columns ["id" "name" "country"]
    :cells [[:blue :blue :blue]
            [nil   nil   nil]
            [:blue :blue :blue]]}
@@ -98,14 +99,15 @@ A `clojure :scene` fence holds a map of `:meshes` and `:edges`. Both kinds of fe
   ```clojure
   {:id :cluster :label "Cluster" :shape :region :at [8 0] :size [8 9] :color :orange}
   ```
-- **Collections** are meshes that hold other meshes, for drawing data structures. Their `:shape` is `:seq` or `:map`. A `:seq` is a row of boxes from left to right, with an entry in each. A `:map` is a table with a row for each entry, from back to front. Keys are in the left column and values in the right one, which has a fainter tint. `:entries` is a vector of one or more meshes, or of `[key value]` pairs of meshes for a `:map`. An entry is written like any other mesh but without `:id`, `:at` or `:details`, and can be a collection itself. `:size` defaults to `[0.5 0.3 0.5]` for an entry that isn't a collection. A collection takes no `:size`, because it fits its entries, and its label sits above its back edge. `:color` is the colour of the boxes.
+- **Collections** are meshes that hold other meshes, for drawing data structures. Their `:shape` is `:seq` or `:map`. A `:seq` is a row of boxes from left to right, with an entry in each. A `:map` is a table with a row for each entry, from back to front. Keys are in the left column and values in the right one, which has a fainter tint. `:entries` is a vector of one or more entries, or of `[key value]` pairs of them for a `:map`. An entry that's a keyword, string, number or other single value is drawn as text, the way Clojure prints it. Any other entry is a mesh, written as usual but without `:id`, `:at` or `:details`, and can be a collection itself. `:size` defaults to `[0.5 0.3 0.5]` for a mesh that isn't a collection. A collection takes no `:size`, because it fits its entries, and its label sits above its back edge. `:color` is the colour of the boxes.
 
   ```clojure
   {:id :cities :label "Vector of maps" :shape :seq :at [0 0] :color :green
    :entries [{:shape :map :color :blue
-              :entries [[{:shape :cylinder :color :violet} {:size [0.8 0.3 0.5] :color :violet}]
-                        [{:shape :cylinder :color :sand}   {:shape :seq :color :orange
-                                                            :entries [{:color :sand} {:color :sand}]}]]}]}
+              :entries [[:name "Lisbon"]
+                        [:population 545923]
+                        [:districts {:shape :seq :color :orange
+                                     :entries [{:color :sand} {:shape :cylinder :color :sand}]}]]}]}
   ```
 - **Edges** run along the ground in an L shape from `:from` to `:to`, which must be meshes in the same section or an earlier one. `:color` is the colour of the track, and `:lane` shifts an edge sideways to separate parallel ones.
 - **Payloads** travel along an edge from `:from` to `:to`. An edge has none unless it sets `:payload` to the mesh that travels, written like any other mesh but without `:id`, `:at` or `:details`. `:size` defaults to `[0.3 0.3 0.3]` and `:color` to the edge's, so `:payload {}` is a small cube. The edge's `:speed` is how far payloads move each second, in grid units (default 0.72). Payloads move on the edges a section adds, and on every edge from the section that adds the last edges onward.

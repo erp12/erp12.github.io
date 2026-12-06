@@ -91,12 +91,14 @@ function loadSvg(group, m) {
   });
 }
 
-// Strokes outline regions and the boxes of collections. They lie flat, so the
-// camera's angle narrows them, and by more when they run along x. These are the
-// widths, across x and across z, that make both kinds look STROKE wide.
+// Things drawn flat on the ground look narrower than they are, because of the
+// camera's angle. These make up for it: how much to widen a line that runs
+// along z, and one that runs along x.
+const WIDEN_X = Math.hypot(Math.sin(AZIMUTH), Math.cos(AZIMUTH) * Math.sin(ELEVATION)) / Math.sin(ELEVATION);
+const WIDEN_Z = Math.hypot(Math.cos(AZIMUTH), Math.sin(AZIMUTH) * Math.sin(ELEVATION)) / Math.sin(ELEVATION);
+
+// How wide the strokes around regions and the boxes of collections look.
 const STROKE = 0.05;
-const STROKE_X = STROKE * Math.hypot(Math.sin(AZIMUTH), Math.cos(AZIMUTH) * Math.sin(ELEVATION)) / Math.sin(ELEVATION);
-const STROKE_Z = STROKE * Math.hypot(Math.cos(AZIMUTH), Math.sin(AZIMUTH) * Math.sin(ELEVATION)) / Math.sin(ELEVATION);
 
 const rect = (x0, x1, z0, z1) =>
   new THREE.Shape([[x0, z0], [x1, z0], [x1, z1], [x0, z1]].map(([x, z]) => new THREE.Vector2(x, -z)));
@@ -104,11 +106,45 @@ const rect = (x0, x1, z0, z1) =>
 // The shape of the strokes around a table of boxes, whose columns meet at `xs`
 // and rows at `zs`.
 function strokes(xs, zs) {
-  const dx = STROKE_X / 2, dz = STROKE_Z / 2;
+  const dx = STROKE * WIDEN_X / 2, dz = STROKE * WIDEN_Z / 2;
   const shape = rect(xs[0] - dx, xs.at(-1) + dx, zs[0] - dz, zs.at(-1) + dz);
   for (let i = 1; i < xs.length; i++) for (let j = 1; j < zs.length; j++)
     shape.holes.push(rect(xs[i - 1] + dx, xs[i] - dx, zs[j - 1] + dz, zs[j] - dz));
   return shape;
+}
+
+const EM = 0.3;        // size of text
+const CHAR = 0.6 * EM; // width of a character in the monospace font
+const LINE = 1.2 * EM; // height of a line
+const textSize = (text) => [CHAR * [...text].length, 0, LINE * WIDEN_Z * Math.cos(AZIMUTH)];
+
+// `text` in the page's monospace font, flat on the ground. It reads along x,
+// with letters that point away from the camera, so they look upright. `level`
+// is how many collections it's inside.
+function makeText(text, color, level = 0) {
+  const [w] = textSize(text), scale = 96 / EM; // canvas pixels per unit
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.ceil(w * scale);
+  canvas.height = Math.ceil(LINE * scale);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 8;
+  const ctx = canvas.getContext('2d');
+  const font = `500 ${EM * scale}px ${cssVar(document.documentElement, '--font-mono')}`;
+  const draw = () => {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    Object.assign(ctx, { font, fillStyle: color, textBaseline: 'middle' });
+    ctx.fillText(text, 0, canvas.height / 2, canvas.width);
+    texture.needsUpdate = true;
+  };
+  draw();
+  document.fonts.load(font, text).then(draw); // again once the web font arrives
+  const up = new THREE.Vector3(-Math.sin(AZIMUTH), 0, -Math.cos(AZIMUTH)).multiplyScalar(WIDEN_Z);
+  const lay = new THREE.Matrix4().makeBasis(new THREE.Vector3(1, 0, 0), up, new THREE.Vector3(0, 1, 0)).setPosition(0, 0.005, 0);
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, LINE).applyMatrix4(lay),
+    new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false }));
+  mesh.renderOrder = level + 1; // over the platform it's on
+  return mesh;
 }
 
 // Collections stand their entries in the boxes of a thin, see-through platform.
@@ -166,20 +202,18 @@ const collections = {
     const xs = ends([0, 1].map((i) => largest(pairs.map((pair) => pair[i]), 0) + 2 * MARGIN));
     const zs = ends(pairs.map((pair) => largest(pair, 2) + 2 * MARGIN));
     addPlatform(group, xs, zs, m.color, [0.5, 0.2], level);
-    pairs.forEach(([k, v], i) => {
-      const z = middle(zs[i], zs[i + 1]);
-      k.position.set(middle(xs[0], xs[1]), PLATFORM, z);
-      v.position.set(xs[1] + MARGIN + v.userData.size[0] / 2, PLATFORM, z);
-    });
+    pairs.forEach((pair, i) => pair.forEach((e, j) =>
+      e.position.set(xs[j] + MARGIN + e.userData.size[0] / 2, PLATFORM, middle(zs[i], zs[i + 1]))));
     group.add(...entries);
     return { size: [xs[2] - xs[0], PLATFORM + largest(entries, 1), zs.at(-1) - zs[0]], entries };
   },
 };
 
 // Fills `group` with a table of `m.cells`, rows of colours from back to front,
-// on a base in `m.color`. A cell without a colour is a low, pale tile.
+// on a base in `m.color`. A cell without a colour is a low, pale tile, and so
+// are the names of `m.columns`, if it has them, in a row behind the cells.
 function makeGrid(group, m) {
-  const [w, h, d] = m.size, baseH = 0.2 * h;
+  const [w, h, d] = m.size, baseH = 0.2 * h, tileH = 0.1 * h;
   const block = (x, y, z, size, color) => {
     const mesh = solid(new THREE.BoxGeometry(...size), color);
     mesh.position.set(x, y + size[1] / 2, z);
@@ -187,12 +221,25 @@ function makeGrid(group, m) {
     group.add(mesh);
   };
   block(0, 0, 0, [w, baseH, d], m.color);
-  const cw = w / m.cells[0].length, cd = d / m.cells.length, inset = 0.12 * Math.min(cw, cd);
+  const hidden = (h - baseH - tileH) / Math.tan(ELEVATION); // how much of a tile the cell in front of it hides
+  const namesD = m.columns ? textSize('')[2] + hidden + 0.1 : 0; // depth of the row of names
+  const cw = w / m.cells[0].length, cd = (d - namesD) / m.cells.length, inset = 0.12 * Math.min(cw, cd);
   const pale = new THREE.Color(m.color).lerp(new THREE.Color('white'), 0.75);
+  const x = (c) => (c + 0.5) * cw - w / 2;
   m.cells.forEach((row, r) => row.forEach((color, c) => {
-    block((c + 0.5) * cw - w / 2, baseH, (r + 0.5) * cd - d / 2,
-      [cw - inset, color ? h - baseH : 0.1 * h, cd - inset], color ?? pale);
+    block(x(c), baseH, namesD + (r + 0.5) * cd - d / 2, [cw - inset, color ? h - baseH : tileH, cd - inset], color ?? pale);
   }));
+  if (!m.columns) return;
+  const longest = Math.max(...m.columns.map((name) => textSize(name)[0]));
+  const fit = Math.min(1, (cw - 3 * inset) / longest); // shrinks names that are too long for a column
+  const ink = `#${new THREE.Color(m.color).multiplyScalar(0.3).getHexString()}`;
+  m.columns.forEach((name, c) => {
+    block(x(c), baseH, (namesD - d) / 2, [cw - inset, tileH, namesD - inset], pale);
+    const text = makeText(name, ink);
+    text.scale.set(fit, 1, fit);
+    text.position.set(x(c), baseH + tileH, (namesD - hidden - d) / 2);
+    group.add(text);
+  });
 }
 
 // Fills `group` with a tinted, outlined area of the ground. Regions don't write
@@ -222,8 +269,8 @@ function placeLabel(el, m, [w, h, d]) {
   return label;
 }
 
-// A mesh defined by a post: a box, cylinder, extruded SVG, grid, region or
-// collection standing on y = 0, with an HTML label if it has one. Its userData
+// A mesh defined by a post: a box, cylinder, extruded SVG, text, grid, region
+// or collection standing on y = 0, with an HTML label if it has one. Its userData
 // holds its `size` and its `labels`, which include those of its entries.
 // `level` is how many collections it's inside.
 function makeMesh(m, level = 0) {
@@ -231,6 +278,9 @@ function makeMesh(m, level = 0) {
   if (m.entries) {
     mesh = new THREE.Group();
     ({ size, entries } = collections[m.shape](mesh, m, level));
+  } else if (m.shape === 'text') {
+    mesh = makeText(m.text, cssVar(document.documentElement, '--ink'), level);
+    size = textSize(m.text);
   } else if (m.shape === 'svg') {
     mesh = new THREE.Group();
     loadSvg(mesh, m);

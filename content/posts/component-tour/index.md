@@ -195,23 +195,23 @@ Each section starts with a `clojure :shot` fence naming what the camera frames a
 {:meshes [{:id :rows :label "Seq" :shape :seq :at [2 9] :color :green
            :entries [{:color :violet} {:color :violet} {:shape :cylinder :color :sand} {:color :violet}]}
           {:id :row :label "Map" :shape :map :at [0.5 12.5] :color :blue
-           :entries [[{:shape :cylinder :color :violet} {:size [0.8 0.3 0.5] :color :violet}]
-                     [{:shape :cylinder :color :sand}
-                      {:shape :seq :color :green :entries [{:color :sand} {:color :sand}]}]]}]}
+           :entries [[:name "Lisbon"]
+                     [:population 545923]
+                     [:tags {:shape :seq :color :green :entries [{:color :sand} {:color :sand}]}]]}]}
 ```
 
 ## Data structures
 
-A mesh can hold other meshes. `:shape :seq` draws its `:entries` in a row of boxes, and `:shape :map` draws a table with a row for each key and its value. Entries are meshes without a position, or `[key value]` pairs of them for a map. They're arranged for you, and an entry can be another collection:
+A mesh can hold other meshes. `:shape :seq` draws its `:entries` in a row of boxes, and `:shape :map` draws a table with a row for each key and its value. An entry is a value to draw as text, or a mesh without a position, which can be another collection. A map's entries are `[key value]` pairs. They're all arranged for you:
 
 ```clojure
 {:id :row :label "Map" :shape :map
  :at [0.5 12.5] :color :blue
- :entries [[{:shape :cylinder :color :violet}
-            {:size [0.8 0.3 0.5] :color :violet}]
-           [{:shape :cylinder :color :sand}
-            {:shape :seq :color :green
-             :entries [{:color :sand} {:color :sand}]}]]}
+ :entries [[:name "Lisbon"]
+           [:population 545923]
+           [:tags {:shape :seq :color :green
+                   :entries [{:color :sand}
+                             {:color :sand}]}]]}
 ```
 
 ```clojure :shot
@@ -221,7 +221,8 @@ A mesh can hold other meshes. `:shape :seq` draws its `:entries` in a row of box
 ```clojure :scene
 {:meshes [{:id :batch :label "Batch" :shape :region :at [10 10] :size [5 4] :color :green}
           {:id :stream :label "Streaming" :shape :region :label-side :front :at [12.5 11.5] :size [5 4] :color :orange}
-          {:id :table :label "Table" :shape :grid :at [11.25 10.9] :size [1.5 0.3 1.5]
+          {:id :table :label "Table" :shape :grid :at [11.25 10.75] :size [2.1 0.3 2.1]
+           :columns ["id" "day" "qty"]
            :cells [[:blue :blue :violet]
                    [nil nil nil]
                    [:blue :blue :violet]]
@@ -230,7 +231,7 @@ A mesh can hold other meshes. `:shape :seq` draws its `:entries` in a row of box
 
 ## Tables and regions
 
-`:shape :grid` draws a table from rows of colours, with `nil` for an empty cell. `:shape :region` tints an area of the ground, to group the meshes that stand on it. Regions can overlap, so a mesh can belong to two of them:
+`:shape :grid` draws a table from rows of colours, with `nil` for an empty cell and `:columns` to name the columns. `:shape :region` tints an area of the ground, to group the meshes that stand on it. Regions can overlap, so a mesh can belong to two of them:
 
 ```clojure
 {:meshes [{:id :batch :label "Batch"
@@ -241,7 +242,8 @@ A mesh can hold other meshes. `:shape :seq` draws its `:entries` in a row of box
            :size [5 4] :color :orange
            :label-side :front}
           {:id :table :label "Table" :shape :grid
-           :at [11.25 10.9] :size [1.5 0.3 1.5]
+           :at [11.25 10.75] :size [2.1 0.3 2.1]
+           :columns ["id" "day" "qty"]
            :cells [[:blue :blue :violet]
                    [nil nil nil]
                    [:blue :blue :violet]]}]}
