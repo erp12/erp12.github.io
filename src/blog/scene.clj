@@ -132,7 +132,7 @@
       (fail! (str "has :payload " (pr-str payload) ", but :payload is a mesh, such as "
                   "{:shape :cylinder :size [0.4 0.2 0.4]}, or false for none")))
     (when (and payload (= :region (:shape payload)))
-      (fail! "has a :region as its :payload, but regions can't move"))
+      (fail! "has a :region as its :payload, which payloads can't be"))
     (when-let [ks (and payload (seq (filter payload [:id :at :details])))]
       (fail! (str "has a :payload with " (str/join ", " ks) ", which payloads don't take")))
     (when-not (and (number? speed) (pos? speed))
@@ -143,12 +143,51 @@
                       (resolve-mesh post (str "the payload of " what)
                                     (default-size [0.3 0.3 0.3] (merge {:color color} payload)))))))
 
+(def ^:private patch-keys
+  "What a frame can change about a mesh: a check for each value, and what it
+  should be."
+  {:at    [#(and (vector? %) (= 2 (count %)) (every? number? %)) "[x z]"]
+   :turn  [number? "a number of degrees"]
+   :scale [#(and (number? %) (not (neg? %))) "a number that isn't negative"]})
+
+(defn- resolve-loop
+  "Checks the :frames of a scene fence and turns them into
+  {:beat :ease :poses {id [pose …]}}. Each mesh they patch has a pose for the
+  scene as written and one for each frame, with all of :at, :turn and :scale.
+  `meshes` and `edges` are those defined so far."
+  [{:keys [path]} meshes edges {:keys [frames beat ease] :or {beat 1 ease :smooth}}]
+  (let [fail!   #(throw (ex-info (str path ": " %) {:frames frames}))
+        by-id   (into {} (map (juxt :id identity)) meshes)
+        joined? (into #{} (mapcat (juxt :from :to)) edges)]
+    (when-not (and (vector? frames) (seq frames)
+                   (every? #(and (map? %) (every? map? (vals %))) frames))
+      (fail! (str ":frames is a vector of maps from mesh ids to what changes, such as [{:client {:at [3 0]}}], not "
+                  (pr-str frames))))
+    (when-not (and (number? beat) (pos? beat))
+      (fail! (str ":beat is the seconds each frame takes, a positive number, not " (pr-str beat))))
+    (when-not (#{:smooth :linear} ease)
+      (fail! (str ":ease is :smooth or :linear, not " (pr-str ease))))
+    (doseq [frame frames, [id patch] frame]
+      (when-not (by-id id)
+        (fail! (str "a frame changes " id ", which isn't a mesh in this section or an earlier one")))
+      (doseq [[k v] patch :let [[valid? expected] (patch-keys k)]]
+        (cond (nil? valid?)    (fail! (str "a frame changes " k " of " id ", but frames only change "
+                                           (str/join ", " (sort (keys patch-keys)))))
+              (not (valid? v)) (fail! (str "a frame gives " id " " k " " (pr-str v) ", but " k " is " expected))))
+      (when (and (:at patch) (joined? id))
+        (fail! (str "a frame changes :at of " id ", but a mesh with edges can't move, because its edges stay in place"))))
+    {:beat  beat
+     :ease  ease
+     :poses (into {} (for [id (distinct (mapcat keys frames))]
+                       [id (reductions merge {:at (:at (by-id id)) :turn 0 :scale 1} (map id frames))]))}))
+
 (defn world
   "The post's scene from its `sections` (see blog.markdown/sections): the
-  meshes and edges of each ```clojure :scene fence and each panel code block, at the
-  step of the section that holds them, which is the section's position.
-  Returns {:meshes :edges :panels :defined}, where :defined maps each id to its
-  step."
+  meshes, edges and frames of each ```clojure :scene fence and each panel code
+  block, at the step of the section that holds them, which is the section's
+  position. Returns {:meshes :edges :loops :panels :defined}, where :loops has
+  the poses that each fence's frames put meshes in, and :defined maps each id to
+  its step."
   [{:keys [dir path] :as post} sections]
   (let [fail! #(throw (ex-info (str path ": " %1) %2))]
     (when (fs/exists? (fs/path dir "scene.edn"))
@@ -171,17 +210,22 @@
                                        (d id)              (fail! (str "two scene elements have the id " id) {:id id})
                                        :else               (assoc d id step)))
                                (:defined w) (concat meshes panels))
-               mesh? (into (set (map :id (:meshes w))) (map :id meshes))]
+               mesh? (into (set (map :id (:meshes w))) (map :id meshes))
+               loops (mapv #(resolve-loop post (concat (:meshes w) meshes) (concat (:edges w) edges) %)
+                           (filter :frames scene))]
            (doseq [{:keys [from to]} edges, id [from to] :when (not (mesh? id))]
              (fail! (str "an edge from " from " to " to " refers to " id
                          ", which isn't a mesh in this section or an earlier one")
                     {:edge [from to]}))
+           (doseq [[id n] (frequencies (mapcat (comp keys :poses) loops)) :when (< 1 n)]
+             (fail! (str "two ```clojure :scene fences in a section have frames that change " id) {:id id}))
            (-> w
                (assoc :defined defined)
+               (update :loops into (map #(assoc % :step step)) loops)
                (update :meshes into (map #(resolve-mesh post (str "scene mesh " (:id %)) (assoc % :step step))) meshes)
                (update :edges into (map #(resolve-edge post (assoc % :step step))) edges)
                (update :panels into (map #(assoc % :step step)) panels)))))
-     {:meshes [] :edges [] :panels [] :defined {}}
+     {:meshes [] :edges [] :loops [] :panels [] :defined {}}
      (map-indexed vector sections))))
 
 (defn- mesh-data [{:keys [label size shape src tilt entries cells columns rows text muted label-side] :as mesh}]
@@ -193,12 +237,13 @@
     label-side (assoc :labelSide (name label-side))
     entries    (assoc :entries (for [e entries] (if (vector? e) (map mesh-data e) (mesh-data e))))))
 
-(defn- world-data [{:keys [meshes edges panels]}]
+(defn- world-data [{:keys [meshes edges loops panels]}]
   {:meshes (for [{:keys [id at step] :as mesh} meshes]
              (assoc (mesh-data mesh) :id (name id) :at at :step step))
    :edges  (for [{:keys [from to step lane payload speed] :as e} edges]
              {:from (name from) :to (name to) :step step :lane (or lane 0) :color (color (:color e))
               :payload (some-> payload mesh-data) :speed speed})
+   :loops  loops
    :panels (into {} (for [{:keys [id at width tilt step]} panels]
                       [(name id) {:at at :width (or width 6) :tilt (name (or tilt :facing)) :step (or step 0)}]))})
 

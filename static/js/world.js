@@ -17,11 +17,32 @@ export const TO_CAMERA = new THREE.Vector3(
 
 const cssVar = (el, name) => getComputedStyle(el).getPropertyValue(name).trim();
 
-// The eight corners of a mesh of `size` at `at`, with room above it for a label.
-function meshCorners(at, [w, h, d]) {
+// A pose is where a mesh is, how far it's turned and how big it is: {at, turn,
+// scale}, with `turn` in degrees anticlockwise from above.
+const UP = new THREE.Vector3(0, 1, 0);
+
+// The pose a fraction `k` of the way from `a` to `b`, turning the shorter way.
+function between(a, b, k) {
+  const mix = (x, y) => x + (y - x) * k;
+  const turn = 180 - (((a.turn - b.turn) % 360) + 540) % 360; // over -180, up to 180
+  return { at: a.at.map((x, i) => mix(x, b.at[i])), turn: a.turn + turn * k, scale: mix(a.scale, b.scale) };
+}
+
+export const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+
+// The pose of the mesh `id`, `t` seconds into a loop. It takes a beat to reach
+// each pose from the one before, and one more to return to the first.
+function poseAt(loop, id, t) {
+  const poses = loop.poses[id], beats = t / loop.beat, i = Math.floor(beats), k = beats - i;
+  return between(poses[i % poses.length], poses[(i + 1) % poses.length], loop.ease === 'linear' ? k : ease(k));
+}
+
+// The eight corners of a mesh of `size` in a pose, with room above it for a label.
+function meshCorners({ at, turn, scale }, [w, h, d]) {
   const out = [];
-  for (const dx of [-w / 2, w / 2]) for (const y of [0, h + 0.6]) for (const dz of [-d / 2, d / 2])
-    out.push(new THREE.Vector3(at[0] + dx, y, at[1] + dz));
+  for (const dx of [-w / 2, w / 2]) for (const y of [0, h * scale + 0.6]) for (const dz of [-d / 2, d / 2])
+    out.push(new THREE.Vector3(dx * scale, y, dz * scale).applyAxisAngle(UP, THREE.MathUtils.degToRad(turn))
+      .add(new THREE.Vector3(at[0], 0, at[1])));
   return out;
 }
 
@@ -370,7 +391,7 @@ function makePanel({ el, at, width, tilt }, slabColor) {
   return { holder, corners };
 }
 
-// Builds `spec` ({meshes, edges}) and `panels` ([{id, el, at, width, tilt,
+// Builds `spec` ({meshes, edges, loops}) and `panels` ([{id, el, at, width, tilt,
 // step}], where `el` is in the document at its in-scene size) into `scene`.
 // `themeEl` supplies the colour tokens.
 export function buildWorld(scene, spec, panels, themeEl) {
@@ -378,6 +399,7 @@ export function buildWorld(scene, spec, panels, themeEl) {
   const growers = []; // things that grow in at a step: {object, step, grow, apply}
   const meshes = []; // the ones that can be clicked
   const byId = {};
+  const loops = spec.loops.map((l) => ({ ...l, t: 0 }));
 
   for (const m of spec.meshes) {
     const mesh = makeMesh(m);
@@ -387,12 +409,17 @@ export function buildWorld(scene, spec, panels, themeEl) {
     byId[m.id] = mesh;
     const region = m.shape === 'region';
     if (!region) meshes.push(mesh);
-    corners[m.id] = meshCorners(m.at, mesh.userData.size);
+    const rest = { at: m.at, turn: 0, scale: 1 };
+    mesh.userData.rest = mesh.userData.pose = rest;
+    corners[m.id] = meshCorners(rest, mesh.userData.size);
     growers.push({ object: mesh, step: m.step, grow: 0, apply(g) {
-      const s = Math.max(g, 0.001);
-      if (region) mesh.scale.set(s, 1, s); // flat, so it spreads out from its centre
-      else mesh.scale.y = s;
-      for (const el of mesh.userData.labels) el.classList.toggle('is-on', g > 0.9);
+      const { at, turn, scale } = mesh.userData.pose;
+      const s = Math.max(scale, 0.001), grown = s * Math.max(g, 0.001);
+      mesh.position.set(at[0], 0, at[1]);
+      mesh.rotation.y = THREE.MathUtils.degToRad(turn);
+      if (region) mesh.scale.set(grown, s, grown); // flat, so it spreads out from its centre
+      else mesh.scale.set(s, grown, s);
+      for (const el of mesh.userData.labels) el.classList.toggle('is-on', g > 0.9 && scale > 0.5);
     } });
   }
   const slabColor = cssVar(themeEl, '--code-bg');
@@ -406,7 +433,14 @@ export function buildWorld(scene, spec, panels, themeEl) {
   for (const f of flows) scene.add(f.group);
   const lastEdgeStep = flows.reduce((m, f) => Math.max(m, f.edge.step), 0);
 
-  const all = Object.values(corners).flat();
+  for (const l of loops)
+    l.corners = Object.fromEntries(Object.entries(l.poses)
+      .map(([id, poses]) => [id, poses.flatMap((p) => meshCorners(p, byId[id].userData.size))]));
+  // The points to frame for the mesh or panel `id` at `step`, which cover
+  // everywhere that a loop moves it.
+  const cornersAt = (id, step) => loops.find((l) => l.step === step && l.poses[id])?.corners[id] ?? corners[id] ?? [];
+
+  const all = [corners, ...loops.map((l) => l.corners)].flatMap((c) => Object.values(c).flat());
   const bounds = new THREE.Box3().setFromPoints(all);
   const center = bounds.getCenter(new THREE.Vector3()).setY(0);
   const radius = Math.max(bounds.getSize(new THREE.Vector3()).length() / 2, 8);
@@ -433,13 +467,22 @@ export function buildWorld(scene, spec, panels, themeEl) {
   scene.add(grid);
 
   let t = 0;
+  const looped = new Set(loops.flatMap((l) => Object.keys(l.poses)));
   // Advances animations by `dt` seconds toward `step`. With `still`, everything
-  // snaps to its final state and payloads stay hidden.
+  // snaps to its final state, payloads stay hidden and loops don't run.
   function update(step, dt, still) {
     // The first frame's timestamp can predate the caller's timer, giving a
     // negative delta; a long pause gives a huge one.
     dt = Math.min(Math.max(dt, 0), 0.1);
     t += dt;
+    // A loop runs while its step is the current one, from its start each time.
+    // Meshes follow its poses closely instead of taking them, so that they don't
+    // jump when it starts or stops.
+    for (const l of loops) l.t = l.step === step ? l.t + dt : 0;
+    for (const id of looped) {
+      const data = byId[id].userData, l = loops.find((l) => l.step === step && l.poses[id]);
+      data.pose = still ? data.rest : between(data.pose, l ? poseAt(l, id, l.t) : data.rest, Math.min(1, dt * 12));
+    }
     for (const g of growers) {
       const want = g.step <= step ? 1 : 0;
       g.grow = still ? want : g.grow + (want - g.grow) * Math.min(1, dt * 8);
@@ -465,13 +508,13 @@ export function buildWorld(scene, spec, panels, themeEl) {
     const r = canvas.getBoundingClientRect();
     ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, camera);
-    const hit = ray.intersectObjects(meshes.filter((m) => m.scale.y > 0.5), true).find((i) => i.object.isMesh);
+    const hit = ray.intersectObjects(meshes.filter((m) => m.visible), true).find((i) => i.object.isMesh);
     let mesh = hit?.object;
     while (mesh && !mesh.userData.spec) mesh = mesh.parent;
     return mesh;
   }
 
-  return { corners, all, center, update, pick };
+  return { cornersAt, all, center, update, pick };
 }
 
 // Opens the details dialog for a mesh. Its body is the <template
