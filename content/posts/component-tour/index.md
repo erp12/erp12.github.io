@@ -188,7 +188,7 @@ Each section is a step of the scene. A `clojure :scene` fence anywhere in a sect
 Each section starts with a `clojure :shot` fence naming what the camera frames and where the text sits (`:left`, `:right` or `:bottom`). Press **Present** to show one section at a time, stepped with the arrow keys, for giving a post as a talk.
 
 ```clojure :shot
-{:focus [:rows :row] :text :right}
+{:focus [:rows :row :cities] :text :right}
 ```
 
 ```clojure :scene
@@ -197,12 +197,16 @@ Each section starts with a `clojure :shot` fence naming what the camera frames a
           {:id :row :label "Map" :shape :map :at [0.5 12.5] :color :blue
            :entries [[:name "Lisbon"]
                      [:population 545923]
-                     [:tags {:shape :seq :color :green :entries [{:color :sand} {:color :sand}]}]]}]}
+                     [:tags {:shape :seq :color :green :entries [{:color :sand} {:color :sand}]}]]}
+          {:id :cities :label "Table" :shape :table :at [0.5 16.8] :color :orange
+           :columns ["name" "population"]
+           :rows [["Lisbon" 545923]
+                  ["Atlantis" nil]]}]}
 ```
 
 ## Data structures
 
-A mesh can hold other meshes. `:shape :seq` draws its `:entries` in a row of boxes, and `:shape :map` draws a table with a row for each key and its value. An entry is a value to draw as text, or a mesh without a position, which can be another collection. A map's entries are `[key value]` pairs. They're all arranged for you:
+A mesh can hold other meshes. `:shape :seq` draws its `:entries` in a row of boxes, and `:shape :map` draws a table with a row for each key and its value. An entry is a value to draw as text, or a mesh without a position, which can be another collection. A map's entries are `[key value]` pairs. `:shape :table` draws named `:columns` and `:rows` of values, with `nil` for a null. They're all arranged for you:
 
 ```clojure
 {:id :row :label "Map" :shape :map
@@ -212,6 +216,12 @@ A mesh can hold other meshes. `:shape :seq` draws its `:entries` in a row of box
            [:tags {:shape :seq :color :green
                    :entries [{:color :sand}
                              {:color :sand}]}]]}
+
+{:id :cities :label "Table" :shape :table
+ :at [0.5 16.8] :color :orange
+ :columns ["name" "population"]
+ :rows [["Lisbon" 545923]
+        ["Atlantis" nil]]}
 ```
 
 ```clojure :shot
@@ -221,17 +231,16 @@ A mesh can hold other meshes. `:shape :seq` draws its `:entries` in a row of box
 ```clojure :scene
 {:meshes [{:id :batch :label "Batch" :shape :region :at [10 10] :size [5 4] :color :green}
           {:id :stream :label "Streaming" :shape :region :label-side :front :at [12.5 11.5] :size [5 4] :color :orange}
-          {:id :table :label "Table" :shape :grid :at [11.25 10.75] :size [2.1 0.3 2.1]
-           :columns ["id" "day" "qty"]
+          {:id :grid :label "Grid" :shape :grid :at [11.25 10.9] :size [1.5 0.3 1.5]
            :cells [[:blue :blue :violet]
                    [nil nil nil]
                    [:blue :blue :violet]]
            :details "A table used by both, with its middle row filtered out."}]}
 ```
 
-## Tables and regions
+## Grids and regions
 
-`:shape :grid` draws a table from rows of colours, with `nil` for an empty cell and `:columns` to name the columns. `:shape :region` tints an area of the ground, to group the meshes that stand on it. Regions can overlap, so a mesh can belong to two of them:
+`:shape :grid` draws a table as rows of colours instead of text, with `nil` for an empty cell. `:shape :region` tints an area of the ground, to group the meshes that stand on it. Regions can overlap, so a mesh can belong to two of them:
 
 ```clojure
 {:meshes [{:id :batch :label "Batch"
@@ -241,9 +250,8 @@ A mesh can hold other meshes. `:shape :seq` draws its `:entries` in a row of box
            :shape :region :at [12.5 11.5]
            :size [5 4] :color :orange
            :label-side :front}
-          {:id :table :label "Table" :shape :grid
-           :at [11.25 10.75] :size [2.1 0.3 2.1]
-           :columns ["id" "day" "qty"]
+          {:id :grid :label "Grid" :shape :grid
+           :at [11.25 10.9] :size [1.5 0.3 1.5]
            :cells [[:blue :blue :violet]
                    [nil nil nil]
                    [:blue :blue :violet]]}]}

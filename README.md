@@ -84,12 +84,11 @@ Options a shot leaves out carry over from the shot before. The build warns about
 
 A `clojure :scene` fence holds a map of `:meshes` and `:edges`. Both kinds of fence hold EDN and are tagged `clojure` so that editors and GitHub highlight them. A section can have several, and ids are unique across the post.
 
-- **Meshes** are the solid objects in the scene. `:label` is the text shown above the mesh; a mesh without one has no label. `:at [x z]` is the centre, `:size [width height depth]`, `:shape` is `:box` (default), `:cylinder`, `:svg`, or a grid, region or collection, described below. An `:svg` mesh extrudes the SVG file named by `:src` (next to `index.md`), each filled path in its own colour, fitted inside `:size`. A path drawn over earlier ones stands taller, so a background shape becomes a lower plate. Its `:tilt` lays it `:flat` (default, extruded upward) or stands it `:upright-left` or `:upright-right`, like a panel. `:color` is a palette keyword (`:blue :orange :violet :green :sand :red :slate`, see `src/blog/scene.clj`) or a CSS colour. `:details` is Markdown shown in a dialog when the mesh is clicked.
-- **Grids** are tables of coloured cells, for drawing rows and columns. Their `:shape` is `:grid`. `:cells` is a vector of rows from back to front, each a vector of colours from left to right. Every row has the same length. A `nil` cell is a low, pale tile, for a value that's missing or filtered out. `:columns` is an optional vector of strings that names the columns, in a row behind the cells. Cells divide the rest of `:size` evenly, and `:color` is the colour of the base under them.
+- **Meshes** are the solid objects in the scene. `:label` is the text shown above the mesh; a mesh without one has no label. `:at [x z]` is the centre, `:size [width height depth]`, `:shape` is `:box` (default), `:cylinder`, `:svg`, or a grid, region, collection or table, described below. An `:svg` mesh extrudes the SVG file named by `:src` (next to `index.md`), each filled path in its own colour, fitted inside `:size`. A path drawn over earlier ones stands taller, so a background shape becomes a lower plate. Its `:tilt` lays it `:flat` (default, extruded upward) or stands it `:upright-left` or `:upright-right`, like a panel. `:color` is a palette keyword (`:blue :orange :violet :green :sand :red :slate`, see `src/blog/scene.clj`) or a CSS colour. `:details` is Markdown shown in a dialog when the mesh is clicked.
+- **Grids** are tables of coloured cells, for drawing rows and columns without their values. Their `:shape` is `:grid`. `:cells` is a vector of rows from back to front, each a vector of colours from left to right. Every row has the same length. A `nil` cell is a low, pale tile, for a value that's missing or filtered out. Cells divide `:size` evenly, and `:color` is the colour of the base under them.
 
   ```clojure
-  {:id :kept :label "Keep rows" :shape :grid :at [0 0] :size [4.5 0.3 3]
-   :columns ["id" "name" "country"]
+  {:id :kept :label "Keep rows" :shape :grid :at [0 0] :size [1.5 0.3 1.5]
    :cells [[:blue :blue :blue]
            [nil   nil   nil]
            [:blue :blue :blue]]}
@@ -108,6 +107,14 @@ A `clojure :scene` fence holds a map of `:meshes` and `:edges`. Both kinds of fe
                         [:population 545923]
                         [:districts {:shape :seq :color :orange
                                      :entries [{:color :sand} {:shape :cylinder :color :sand}]}]]}]}
+  ```
+- **Tables** show rows of values under the names of their columns. Their `:shape` is `:table`. `:columns` is a vector of strings, and `:rows` is a vector of rows from back to front, each with a value for every column. Strings are drawn without quotes, and `nil` as a grey `null`. A table takes no `:size`, because it fits its text, and its label sits above its back edge. `:color` is the colour of the boxes.
+
+  ```clojure
+  {:id :df :label "DataFrame" :shape :table :at [0 4] :color :orange
+   :columns ["name" "population" "country"]
+   :rows [["Lisbon" 545923 "PT"]
+          ["Tokyo" 37194000 nil]]}
   ```
 - **Edges** run along the ground in an L shape from `:from` to `:to`, which must be meshes in the same section or an earlier one. `:color` is the colour of the track, and `:lane` shifts an edge sideways to separate parallel ones.
 - **Payloads** travel along an edge from `:from` to `:to`. An edge has none unless it sets `:payload` to the mesh that travels, written like any other mesh but without `:id`, `:at` or `:details`. `:size` defaults to `[0.3 0.3 0.3]` and `:color` to the edge's, so `:payload {}` is a small cube. The edge's `:speed` is how far payloads move each second, in grid units (default 0.72). Payloads move on the edges a section adds, and on every edge from the section that adds the last edges onward.

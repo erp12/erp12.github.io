@@ -22,14 +22,17 @@
         :else        (:slate palette)))
 
 (def ^:private collections #{:seq :map})
-(def ^:private shapes (into #{:box :cylinder :svg :grid :region} collections))
+(def ^:private fitted "Shapes that fit what they hold, so take no :size." (conj collections :table))
+(def ^:private shapes (into #{:box :cylinder :svg :grid :region} fitted))
 (def ^:private svg-tilts #{:flat :upright-left :upright-right})
 (def ^:private label-sides #{:back :front})
 
 (defn- default-size
-  "`mesh` with `size` unless it has its own or is a collection, which takes none."
+  "`mesh` with `size` unless it has its own or its shape takes none."
   [size mesh]
-  (if (collections (:shape mesh)) mesh (merge {:size size} mesh)))
+  (if (fitted (:shape mesh)) mesh (merge {:size size} mesh)))
+
+(defn- text [s] {:shape :text :text s})
 
 (declare resolve-entry)
 
@@ -37,7 +40,7 @@
   "Checks a mesh and the entries inside it, and points the :src of each SVG at
   the file's URL. `what` names the mesh in errors."
   [{:keys [dir path url] :as post} what
-   {:keys [shape src tilt size entries cells columns details label-side] :or {shape :box} :as mesh}]
+   {:keys [shape src tilt size entries cells columns rows details label-side] :or {shape :box} :as mesh}]
   (let [fail! #(throw (ex-info (str path ": " what " " %) {:mesh mesh}))
         entry #(resolve-entry post (str %1 " of " what) %2)]
     (when-not (shapes shape)
@@ -53,14 +56,23 @@
           (assoc mesh :src (str url src)))
 
       :grid
-      (do (when-not (and (sequential? cells) (seq cells) (every? #(and (sequential? %) (seq %)) cells)
-                         (apply = (map count cells)))
-            (fail! "needs :cells, a vector of rows of colours, all the same length, with nil for an empty cell"))
-          (when-not (or (nil? columns)
-                        (and (sequential? columns) (every? string? columns) (= (count columns) (count (first cells)))))
-            (fail! (str "has :columns " (pr-str columns) ", but :columns is a vector of strings, one for each of its "
-                        (count (first cells)) " columns")))
-          mesh)
+      (if (and (sequential? cells) (seq cells) (every? #(and (sequential? %) (seq %)) cells)
+               (apply = (map count cells)))
+        mesh
+        (fail! "needs :cells, a vector of rows of colours, all the same length, with nil for an empty cell"))
+
+      :table
+      (do (when size
+            (fail! "has :size, but the size of a :table follows from its text"))
+          (when-not (and (sequential? columns) (seq columns) (every? string? columns))
+            (fail! "needs :columns, a vector of one or more strings"))
+          (when-not (and (sequential? rows)
+                         (every? #(and (sequential? %) (= (count columns) (count %)) (not-any? coll? %)) rows))
+            (fail! (str "needs :rows, a vector of rows, each a vector of " (count columns)
+                        " strings, numbers or other single values, with nil for a null")))
+          (assoc mesh
+                 :columns (map text columns)
+                 :rows (for [row rows] (for [v row] (if (nil? v) (assoc (text "null") :muted true) (text (str v)))))))
 
       :region
       (do (when-not (and (vector? size) (= 2 (count size)))
@@ -96,7 +108,7 @@
   (let [fail! #(throw (ex-info (str path ": " what " " %) {:entry entry}))]
     (cond
       (not (coll? entry))
-      {:shape :text :text (pr-str entry)}
+      (text (pr-str entry))
 
       (not (map? entry))
       (fail! (str "is " (pr-str entry) ", but an entry is a mesh, such as {:shape :cylinder :color :blue}, "
@@ -172,11 +184,12 @@
      {:meshes [] :edges [] :panels [] :defined {}}
      (map-indexed vector sections))))
 
-(defn- mesh-data [{:keys [label size shape src tilt entries cells columns text label-side] :as mesh}]
+(defn- mesh-data [{:keys [label size shape src tilt entries cells columns rows text muted label-side] :as mesh}]
   (cond-> {:label label :size size :shape (name (or shape :box)) :color (color (:color mesh))}
     src        (assoc :src src :tilt (name (or tilt :flat)))
-    cells      (assoc :cells (for [row cells] (map #(some-> % color) row)) :columns columns)
-    text       (assoc :text text)
+    cells      (assoc :cells (for [row cells] (map #(some-> % color) row)))
+    columns    (assoc :columns (map mesh-data columns) :rows (for [row rows] (map mesh-data row)))
+    text       (assoc :text text :muted muted)
     label-side (assoc :labelSide (name label-side))
     entries    (assoc :entries (for [e entries] (if (vector? e) (map mesh-data e) (mesh-data e))))))
 
