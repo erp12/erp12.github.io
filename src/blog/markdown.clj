@@ -171,14 +171,45 @@
        x))
    hiccup))
 
+(defn- describe-node
+  "The node's type and, for code, its fence line, followed by its source or
+  text (cut short), for error messages."
+  [node]
+  (let [text (cond (::source node) (::source node)
+                   (:items node)   (str/join "\n\n" (keep ::source (:items node)))
+                   :else           (node-text node))
+        text (if (> (count text) 400) (str (subs text 0 400) "…") text)]
+    (str (pr-str (:type node))
+         (when (code-node? node) (str " ```" (:info node)))
+         (when-not (str/blank? text) (str "\n" text)))))
+
+(defn- report-node-errors
+  "Wraps a renderer so an exception names the post and shows the node that
+  caused it."
+  [render]
+  (fn [ctx node]
+    (try
+      (render ctx node)
+      (catch Exception e
+        ;; Renderers nest. Keep the innermost node, which caused the error.
+        (if (::node-type (ex-data e))
+          (throw e)
+          (throw (ex-info (str "Couldn't render a node in " (get-in *env* [:post :path] "Markdown")
+                               ": " (or (ex-message e) (.getName (class e)))
+                               "\n" (describe-node node))
+                          {::node-type (:type node) :path (get-in *env* [:post :path])}
+                          e)))))))
+
 (def ^:private renderers
-  (assoc md/default-hiccup-renderers
-         :code        (fn [_ node] (render-code-node node))
-         ::tabs       (fn [_ node] (render-tabs node))
-         :heading     heading
-         :html-block  (fn [_ node] (h/raw (node-text node)))
-         :html-inline (fn [_ node] (h/raw (node-text node)))
-         :doc         (fn [ctx node] (md/into-hiccup [:<>] ctx node))))
+  (update-vals
+   (assoc md/default-hiccup-renderers
+          :code        (fn [_ node] (render-code-node node))
+          ::tabs       (fn [_ node] (render-tabs node))
+          :heading     heading
+          :html-block  (fn [_ node] (h/raw (node-text node)))
+          :html-inline (fn [_ node] (h/raw (node-text node)))
+          :doc         (fn [ctx node] (md/into-hiccup [:<>] ctx node)))
+   report-node-errors))
 
 (defn- ->hiccup [nodes]
   (unfragment (md/->hiccup renderers {:type :doc :content nodes})))
