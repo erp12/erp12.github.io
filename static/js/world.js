@@ -142,10 +142,10 @@ const textSize = (text) => [CHAR * [...text].length, 0, LINE * WIDEN_Z * Math.co
 // `text` in the page's monospace font, flat on the ground. It reads along x,
 // with letters that point away from the camera, so they look upright. `level`
 // is how many collections it's inside.
-function makeText(text, color, level = 0) {
+function makeText(text, color, level) {
   const [w] = textSize(text), scale = 96 / EM; // canvas pixels per unit
   const canvas = document.createElement('canvas');
-  canvas.width = Math.ceil(w * scale);
+  canvas.width = Math.max(1, Math.ceil(w * scale)); // a texture can't be empty
   canvas.height = Math.ceil(LINE * scale);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
@@ -168,12 +168,18 @@ function makeText(text, color, level = 0) {
   return mesh;
 }
 
-// Collections stand their entries in the boxes of a thin, see-through platform.
-const PLATFORM = 0.06; // its height; just enough for its strokes to cover the track of an edge
-const MARGIN = 0.18;   // between an entry and the edges of its box
+// Collections hold rows of boxes, from back to front, on a thin, see-through
+// platform. For each shape, these are the contents of its rows and the opacity
+// of the box at a column and row. The names of fields stand out from values.
+const collections = {
+  seq:   { rows: (m) => [m.entries],            opacity: () => 0.4 },
+  map:   { rows: (m) => m.entries,              opacity: (c) => (c === 0 ? 0.5 : 0.2) },
+  table: { rows: (m) => [m.columns, ...m.rows], opacity: (c, r) => (r === 0 ? 0.5 : 0.2) },
+};
+const PLATFORM = 0.06; // height of the platform; just enough for its strokes to cover the track of an edge
+const MARGIN = 0.18;   // between what's in a box and its edges
 
 const largest = (meshes, axis) => Math.max(...meshes.map((m) => m.userData.size[axis]));
-const middle = (a, b) => (a + b) / 2;
 
 // Where boxes of these `lengths` start and end when laid end to end, centred on 0.
 function ends(lengths) {
@@ -183,10 +189,9 @@ function ends(lengths) {
 }
 
 // Adds a platform in `color` to `group`, with boxes whose columns meet at `xs`
-// and rows at `zs`. `opacities` has one for each column. `level` is how many
-// collections the platform is inside, so that inner platforms are drawn over
-// outer ones.
-function addPlatform(group, xs, zs, color, opacities, level) {
+// and rows at `zs`. `level` is how many collections the platform is inside, so
+// that inner platforms are drawn over outer ones.
+function addPlatform(group, xs, zs, color, opacity, level) {
   const add = (geo, material) => {
     const mesh = new THREE.Mesh(geo.rotateX(-Math.PI / 2), material);
     mesh.receiveShadow = true;
@@ -195,46 +200,33 @@ function addPlatform(group, xs, zs, color, opacities, level) {
     return mesh;
   };
   add(new THREE.ExtrudeGeometry(strokes(xs, zs), { depth: PLATFORM, bevelEnabled: false }), new THREE.MeshLambertMaterial({ color }));
-  opacities.forEach((opacity, i) => {
-    const body = add(new THREE.ShapeGeometry(rect(xs[i], xs[i + 1], zs[0], zs.at(-1))),
-      new THREE.MeshLambertMaterial({ color, transparent: true, opacity, depthWrite: false }));
+  for (let c = 0; c < xs.length - 1; c++) for (let r = 0; r < zs.length - 1; r++) {
+    const body = add(new THREE.ShapeGeometry(rect(xs[c], xs[c + 1], zs[r], zs[r + 1])),
+      new THREE.MeshLambertMaterial({ color, transparent: true, opacity: opacity(c, r), depthWrite: false }));
     body.position.y = PLATFORM - 0.005; // under the strokes
     body.renderOrder = level + 1; // after regions and edges
-  });
+  }
 }
 
-// Each fills `group` with a collection in `m.color`, and returns its size and
-// the meshes of its entries.
-const collections = {
-  // A row of boxes from left to right.
-  seq(group, m, level) {
-    const entries = m.entries.map((e) => makeMesh(e, level + 1));
-    const d = largest(entries, 2) + 2 * MARGIN;
-    const xs = ends(entries.map((e) => e.userData.size[0] + 2 * MARGIN));
-    addPlatform(group, xs, [-d / 2, d / 2], m.color, entries.map(() => 0.4), level);
-    entries.forEach((e, i) => e.position.set(middle(xs[i], xs[i + 1]), PLATFORM, 0));
-    group.add(...entries);
-    return { size: [xs.at(-1) - xs[0], PLATFORM + largest(entries, 1), d], entries };
-  },
-  // A column of keys and a fainter column of their values, from back to front.
-  map(group, m, level) {
-    const pairs = m.entries.map((pair) => pair.map((e) => makeMesh(e, level + 1)));
-    const entries = pairs.flat();
-    const xs = ends([0, 1].map((i) => largest(pairs.map((pair) => pair[i]), 0) + 2 * MARGIN));
-    const zs = ends(pairs.map((pair) => largest(pair, 2) + 2 * MARGIN));
-    addPlatform(group, xs, zs, m.color, [0.5, 0.2], level);
-    pairs.forEach((pair, i) => pair.forEach((e, j) =>
-      e.position.set(xs[j] + MARGIN + e.userData.size[0] / 2, PLATFORM, middle(zs[i], zs[i + 1]))));
-    group.add(...entries);
-    return { size: [xs[2] - xs[0], PLATFORM + largest(entries, 1), zs.at(-1) - zs[0]], entries };
-  },
-};
+// Fills `group` with the collection `m`, and returns its size and the meshes in
+// its boxes.
+function makeCollection(group, m, level) {
+  const { rows: rowsOf, opacity } = collections[m.shape];
+  const rows = rowsOf(m).map((row) => row.map((e) => makeMesh(e, level + 1)));
+  const entries = rows.flat();
+  const xs = ends(rows[0].map((_, c) => largest(rows.map((row) => row[c]), 0) + 2 * MARGIN));
+  const zs = ends(rows.map((row) => largest(row, 2) + 2 * MARGIN));
+  addPlatform(group, xs, zs, m.color, opacity, level);
+  rows.forEach((row, r) => row.forEach((e, c) =>
+    e.position.set(xs[c] + MARGIN + e.userData.size[0] / 2, PLATFORM, (zs[r] + zs[r + 1]) / 2)));
+  group.add(...entries);
+  return { size: [xs.at(-1) - xs[0], PLATFORM + largest(entries, 1), zs.at(-1) - zs[0]], entries };
+}
 
 // Fills `group` with a table of `m.cells`, rows of colours from back to front,
-// on a base in `m.color`. A cell without a colour is a low, pale tile, and so
-// are the names of `m.columns`, if it has them, in a row behind the cells.
+// on a base in `m.color`. A cell without a colour is a low, pale tile.
 function makeGrid(group, m) {
-  const [w, h, d] = m.size, baseH = 0.2 * h, tileH = 0.1 * h;
+  const [w, h, d] = m.size, baseH = 0.2 * h;
   const block = (x, y, z, size, color) => {
     const mesh = solid(new THREE.BoxGeometry(...size), color);
     mesh.position.set(x, y + size[1] / 2, z);
@@ -242,25 +234,12 @@ function makeGrid(group, m) {
     group.add(mesh);
   };
   block(0, 0, 0, [w, baseH, d], m.color);
-  const hidden = (h - baseH - tileH) / Math.tan(ELEVATION); // how much of a tile the cell in front of it hides
-  const namesD = m.columns ? textSize('')[2] + hidden + 0.1 : 0; // depth of the row of names
-  const cw = w / m.cells[0].length, cd = (d - namesD) / m.cells.length, inset = 0.12 * Math.min(cw, cd);
+  const cw = w / m.cells[0].length, cd = d / m.cells.length, inset = 0.12 * Math.min(cw, cd);
   const pale = new THREE.Color(m.color).lerp(new THREE.Color('white'), 0.75);
-  const x = (c) => (c + 0.5) * cw - w / 2;
   m.cells.forEach((row, r) => row.forEach((color, c) => {
-    block(x(c), baseH, namesD + (r + 0.5) * cd - d / 2, [cw - inset, color ? h - baseH : tileH, cd - inset], color ?? pale);
+    block((c + 0.5) * cw - w / 2, baseH, (r + 0.5) * cd - d / 2,
+      [cw - inset, color ? h - baseH : 0.1 * h, cd - inset], color ?? pale);
   }));
-  if (!m.columns) return;
-  const longest = Math.max(...m.columns.map((name) => textSize(name)[0]));
-  const fit = Math.min(1, (cw - 3 * inset) / longest); // shrinks names that are too long for a column
-  const ink = `#${new THREE.Color(m.color).multiplyScalar(0.3).getHexString()}`;
-  m.columns.forEach((name, c) => {
-    block(x(c), baseH, (namesD - d) / 2, [cw - inset, tileH, namesD - inset], pale);
-    const text = makeText(name, ink);
-    text.scale.set(fit, 1, fit);
-    text.position.set(x(c), baseH + tileH, (namesD - hidden - d) / 2);
-    group.add(text);
-  });
 }
 
 // Fills `group` with a tinted, outlined area of the ground. Regions don't write
@@ -284,7 +263,7 @@ function placeLabel(el, m, [w, h, d]) {
     label.position.set(-w / 2, 0, front ? d / 2 : -d / 2);
     label.center.set(0, front ? 0 : 1);
   } else {
-    label.position.set(0, h + 0.35, m.entries || m.cells ? -d / 2 : 0);
+    label.position.set(0, h + 0.35, collections[m.shape] || m.cells ? -d / 2 : 0);
     label.center.set(0.5, 1);
   }
   return label;
@@ -296,11 +275,11 @@ function placeLabel(el, m, [w, h, d]) {
 // `level` is how many collections it's inside.
 function makeMesh(m, level = 0) {
   let mesh, size = m.size, entries = [];
-  if (m.entries) {
+  if (collections[m.shape]) {
     mesh = new THREE.Group();
-    ({ size, entries } = collections[m.shape](mesh, m, level));
+    ({ size, entries } = makeCollection(mesh, m, level));
   } else if (m.shape === 'text') {
-    mesh = makeText(m.text, cssVar(document.documentElement, '--ink'), level);
+    mesh = makeText(m.text, cssVar(document.documentElement, m.muted ? '--ink-3' : '--ink'), level);
     size = textSize(m.text);
   } else if (m.shape === 'svg') {
     mesh = new THREE.Group();
@@ -347,7 +326,7 @@ function makeFlow(e, fromMesh, toMesh) {
   const from = fromMesh.position, to = toMesh.position;
   // Tracks run to the middle of a mesh, which hides the end, but stop at the
   // side of a collection or region, where they would show.
-  const side = ({ userData: { spec, size } }) => (spec.entries || spec.shape === 'region' ? size[0] / 2 : 0);
+  const side = ({ userData: { spec, size } }) => (collections[spec.shape] || spec.shape === 'region' ? size[0] / 2 : 0);
   const dir = Math.sign(to.x - from.x);
   let startX = from.x + dir * side(fromMesh), endX = to.x - dir * side(toMesh);
   if (dir * (endX - startX) <= 0) [startX, endX] = [from.x, to.x]; // no room between their sides
