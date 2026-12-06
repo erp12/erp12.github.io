@@ -94,7 +94,8 @@ function loadSvg(group, m) {
 // Collections stand their entries on a series of platforms joined by a rail.
 const PLATFORM = 0.15; // height of platforms and rails
 const MARGIN = 0.15;   // between what stands on a platform and its edges
-const GAP = 0.4;       // between platforms; a platform hides the ground behind it for 1.4 times its height
+const GAP = 0.5;       // between platforms; wide enough for a map's rail to show behind the key in front
+const RAIL = 0.12;     // width of rails
 
 const largest = (meshes, axis) => Math.max(...meshes.map((m) => m.userData.size[axis]));
 const middle = ([a, b]) => (a + b) / 2;
@@ -108,8 +109,15 @@ function line(lengths) {
   return { spans, length };
 }
 
-// A flat solid on the ground whose outline is `points` ([x, z]). Platforms and
-// their rail are one outline, so no seams show between them.
+// The outline of platforms at `spans` that are `width` across, joined by a rail
+// through their middles, as [along, across] points. Platforms and rail are one
+// outline, so no seams show between them.
+function chain(spans, width) {
+  const side = spans.flatMap(([a, b]) => [[a, RAIL / 2], [a, width / 2], [b, width / 2], [b, RAIL / 2]]);
+  return [...side, ...side.map(([along, across]) => [along, -across]).reverse()];
+}
+
+// A flat solid on the ground whose outline is `points` ([x, z]).
 function plate(points, color) {
   const outline = new THREE.Shape(points.map(([x, z]) => new THREE.Vector2(x, -z)));
   const mesh = solid(new THREE.ExtrudeGeometry(outline, { depth: PLATFORM, bevelEnabled: false }).rotateX(-Math.PI / 2), color);
@@ -120,36 +128,32 @@ function plate(points, color) {
 // Each fills `group` with a collection in `m.color`, and returns its size and
 // the meshes of its entries.
 const collections = {
-  // Platforms from left to right, with a rail through the middle.
+  // Platforms from left to right.
   seq(group, m) {
     const entries = m.entries.map((e) => makeMesh(e));
-    const d = largest(entries, 2) + 2 * MARGIN, back = -d / 2, rail = 0.3 * back;
+    const d = largest(entries, 2) + 2 * MARGIN;
     const { spans, length } = line(entries.map((e) => e.userData.size[0] + 2 * MARGIN));
-    // The back half of the outline; the front half mirrors it.
-    const half = spans.flatMap(([x0, x1]) => [[x0, rail], [x0, back], [x1, back], [x1, rail]]);
-    group.add(plate([...half, ...half.map(([x, z]) => [x, -z]).reverse()], m.color), ...entries);
+    group.add(plate(chain(spans, d), m.color), ...entries);
     entries.forEach((e, i) => e.position.set(middle(spans[i]), PLATFORM, 0));
     return { size: [length, PLATFORM + largest(entries, 1), d], entries };
   },
   // Platforms from back to front, each in two tones: `m.color` under the key
-  // and a paler one under the value. The rail runs down the left side, because
-  // the keys would hide one between the platforms.
+  // and a paler one under the value. The rail joins the keys.
   map(group, m) {
     const pairs = m.entries.map((pair) => pair.map((e) => makeMesh(e)));
     const entries = pairs.flat();
-    const railW = 0.2, keyW = largest(pairs.map(([k]) => k), 0) + 2 * MARGIN, valueW = largest(pairs.map(([, v]) => v), 0) + 2 * MARGIN;
+    const keyW = largest(pairs.map(([k]) => k), 0) + 2 * MARGIN, valueW = largest(pairs.map(([, v]) => v), 0) + 2 * MARGIN;
     const { spans, length } = line(pairs.map((pair) => largest(pair, 2) + 2 * MARGIN));
-    const w = railW + keyW + valueW, left = -w / 2, keyX = left + railW, valueX = keyX + keyW;
-    const teeth = spans.flatMap(([z0, z1]) => [[keyX, z0], [valueX, z0], [valueX, z1], [keyX, z1]]);
-    group.add(plate([[left, -length / 2], ...teeth, [left, length / 2]], m.color), ...entries);
+    const right = (keyW + valueW) / 2, keyX = keyW / 2 - right, valueX = right - valueW; // middle of the keys, left of the values
+    group.add(plate(chain(spans, keyW).map(([z, x]) => [keyX + x, z]), m.color), ...entries);
     const paler = new THREE.Color(m.color).lerp(new THREE.Color('white'), 0.3);
     pairs.forEach(([k, v], i) => {
       const [z0, z1] = spans[i], z = middle(spans[i]);
-      group.add(plate([[valueX, z0], [-left, z0], [-left, z1], [valueX, z1]], paler));
-      k.position.set(valueX - keyW / 2, PLATFORM, z);
+      group.add(plate([[valueX, z0], [right, z0], [right, z1], [valueX, z1]], paler));
+      k.position.set(keyX, PLATFORM, z);
       v.position.set(valueX + MARGIN + v.userData.size[0] / 2, PLATFORM, z);
     });
-    return { size: [w, PLATFORM + largest(entries, 1), length], entries };
+    return { size: [keyW + valueW, PLATFORM + largest(entries, 1), length], entries };
   },
 };
 
