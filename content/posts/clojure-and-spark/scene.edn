@@ -6,8 +6,10 @@
 ;; driving a Spark cluster, where the challenges happen.
 {:nodes
  [;; Similarities: Clojure row (z -2.6) and Spark row (z 2.6)
-  {:id :clojure :label "Clojure" :at [-5 -2.6] :size [2.6 1.4 2.2] :color :blue
+  {:id :clojure :label "Clojure" :shape :svg :src "clojure-logo.svg" :tilt :flat
+   :at [-5 -2.6] :size [2.6 0.5 2.6] :color :green
    :details "A Lisp on the JVM built around immutable data, generic functions and the REPL."}
+  
   {:id :spark :label "Apache Spark" :at [-5 2.6] :size [2.6 1.4 2.2] :color :orange
    :details "A distributed engine for data processing on the JVM, written in Scala."}
 
@@ -51,8 +53,7 @@
    :details "Plans go over gRPC as Protocol Buffers and results come back as Arrow batches. The client needs no Spark runtime."}]
 
  :edges
- [{:from :clojure :to :spark :color :slate}
-  {:from :clj-data :to :spark-data :step 1 :color :violet}
+ [{:from :clj-data :to :spark-data :step 1 :color :violet}
   {:from :clj-core :to :spark-fns :step 2 :color :violet}
   {:from :clj-shape :to :spark-analyzer :step 3 :color :violet}
   {:from :clj-pipeline :to :spark-chain :step 4 :color :violet}
@@ -70,4 +71,6 @@
   {:from :connect :to :driver :step 11 :color :slate :lane -0.45}]
 
  :panels
- {:missing-class {:at [50 3.4 -6.5] :width 8 :step 10}}}
+ {:clojure-panel {:at [-5 3.4 -2.6] :width 4 :step 0 :tilt :upright-left}
+  :spark-panel   {:at [-5 3.4 2.6] :width 4 :step 0 :tilt :upright-right}
+  :missing-class {:at [50 3.4 -6.5] :width 8 :step 10}}}

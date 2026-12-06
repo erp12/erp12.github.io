@@ -4,10 +4,24 @@
  :tags    ["clojure" "spark"]
  :draft   true}
 
+```shot
+{:focus [:clojure-panel :spark-panel] :text :left :step 0}
+```
+
+```text :panel clojure-panel
+Clojure
+```
+
+```text :panel spark-panel
+Spark
+```
+
+Apache Spark is a dominante framework for distributed computing, especially for large-scale processing of structured data. Most data engineers associate Spark with scaling throughput 
+
 Clojure and Apache Spark both run on the JVM, but sharing a runtime isn't why they fit together. Over its first few years, Spark's API moved from distributed collections of arbitrary objects to DataFrames: open, generic data transformed by a library of generic functions in declarative pipelines, often written interactively. Clojure has been built on those ideas from the start. This post walks through the similarities, then through the technical problems that make using Spark from Clojure harder than it should be, and the open source projects that have tried to solve them.
 
 ```shot
-{:focus [:clj-data :spark-data] :text :left :step 1}
+{:focus [:clojure :spark] :text :left :step 1}
 ```
 
 ## Open data built from generic types
