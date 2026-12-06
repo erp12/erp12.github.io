@@ -5,8 +5,15 @@ import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { CSS3DObject } from 'three/addons/renderers/CSS3DRenderer.js';
 import { SVGLoader } from 'three/addons/loaders/SVGLoader.js';
 
-// Unit vector from the scene toward an isometric camera.
-export const ISO = new THREE.Vector3(1, 1, 1).normalize();
+// Unit vector from the scene toward the camera: AZIMUTH round from +z toward
+// +x, and ELEVATION up from the ground. At 45° round it would be a true
+// isometric view, where the +x and +z sides of a block look alike. Turning
+// toward +z makes those sides the front, so text on them (upright-left panels
+// and SVG nodes) reads left to right with a gentle slope.
+const AZIMUTH = THREE.MathUtils.degToRad(20);
+const ELEVATION = THREE.MathUtils.degToRad(35.26);
+export const TO_CAMERA = new THREE.Vector3(
+  Math.sin(AZIMUTH) * Math.cos(ELEVATION), Math.sin(ELEVATION), Math.cos(AZIMUTH) * Math.cos(ELEVATION));
 
 const cssVar = (el, name) => getComputedStyle(el).getPropertyValue(name).trim();
 
@@ -167,12 +174,12 @@ function makePanel({ el, at, width, tilt }, slabColor) {
   // A panel faces the direction it looks at. upright-left and upright-right
   // face +z and +x, the sides of a block seen on the left and right of the screen.
   const facing = {
-    upright:         new THREE.Vector3(1, 0, 1),
+    upright:         new THREE.Vector3(TO_CAMERA.x, 0, TO_CAMERA.z),
     'upright-left':  new THREE.Vector3(0, 0, 1),
     'upright-right': new THREE.Vector3(1, 0, 0),
   }[tilt];
   if (tilt === 'flat') holder.rotation.x = -Math.PI / 2;
-  else holder.lookAt(holder.position.clone().add(facing ?? ISO));
+  else holder.lookAt(holder.position.clone().add(facing ?? TO_CAMERA));
   const html = new CSS3DObject(el);
   html.scale.setScalar(scale);
   holder.add(html);

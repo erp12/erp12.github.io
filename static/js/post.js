@@ -1,4 +1,4 @@
-// The post page: one isometric scene behind the whole post. Each <section>
+// The post page: one 3D scene behind the whole post. Each <section>
 // carries a shot; when a section reaches the reading line the camera eases to
 // frame the shot's focus in the part of the screen the text leaves free, and
 // the scene advances to the shot's step. Present mode shows one section at a
@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
 import { CSS3DRenderer } from 'three/addons/renderers/CSS3DRenderer.js';
-import { ISO, buildWorld, wirePicking } from './world.js';
+import { TO_CAMERA, buildWorld, wirePicking } from './world.js';
 
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const narrow = matchMedia('(max-width: 52rem)');
@@ -56,9 +56,9 @@ for (const [id, p] of Object.entries(spec.panels)) {
 const world = buildWorld(scene, spec, panels, root);
 wirePicking(world, renderer.domElement, camera, root, (on) => stage.classList.toggle('is-pointing', on));
 
-// The camera keeps the isometric orientation; a shot only slides it within its
+// The camera keeps one orientation; a shot only slides it within its
 // own plane (x, y) and zooms.
-const base = world.center.clone().addScaledVector(ISO, 100);
+const base = world.center.clone().addScaledVector(TO_CAMERA, 100);
 camera.position.copy(base);
 camera.lookAt(world.center);
 camera.updateMatrixWorld();
