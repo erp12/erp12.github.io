@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
 import { CSS3DRenderer } from 'three/addons/renderers/CSS3DRenderer.js';
-import { TO_CAMERA, buildWorld, wirePicking } from './world.js';
+import { TO_CAMERA, buildWorld, ease, wirePicking } from './world.js';
 
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const narrow = matchMedia('(max-width: 52rem)');
@@ -86,7 +86,7 @@ function freeRegion(i, w, h) {
 
 function framing(i) {
   const shot = shots[i];
-  const pts = shot.focus.flatMap((id) => world.corners[id] ?? []);
+  const pts = shot.focus.flatMap((id) => world.cornersAt(id, shot.step));
   const coords = (pts.length ? pts : world.all).map((p) => {
     const d = p.clone().sub(base);
     return [d.dot(right), d.dot(up)];
@@ -107,7 +107,6 @@ function framing(i) {
 
 // Camera moves: ease from where the camera is to the new framing.
 let move = null;
-const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 function frame(i, instant) {
   const to = framing(i);
   if (instant || reducedMotion.matches) { Object.assign(view, to); move = null; return; }

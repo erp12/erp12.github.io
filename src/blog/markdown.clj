@@ -235,8 +235,9 @@
                (catch Exception e
                  (throw (ex-info (str "Can't read a ```clojure :scene fence in " (post-path) ": " (ex-message e))
                                  {:source (::source node)} e))))]
-    (when-not (and (map? v) (every? #{:meshes :edges} (keys v)))
-      (throw (ex-info (str "A ```clojure :scene fence in " (post-path) " must hold a map of :meshes and :edges. "
+    (when-not (and (map? v) (every? #{:meshes :edges :frames :beat :ease} (keys v)))
+      (throw (ex-info (str "A ```clojure :scene fence in " (post-path) " must hold a map of :meshes, :edges and "
+                           ":frames, with :beat and :ease to time the frames. "
                            "Panels are placed with options on their own code fences.")
                       {:source (::source node)})))
     v))

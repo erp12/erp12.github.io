@@ -22,6 +22,14 @@ Data structures are drawn as thin, see-through platforms that heavy strokes divi
 
 Tables are drawn as grids of cells, separately from collections, because a table's rows and columns matter more than how it's nested. An empty cell stays visible as a low tile, so one grid can show both what an operation was given and what it kept. Regions mark an area of the ground instead of enclosing meshes in a container, so they never hide what stands on them, and two regions can overlap to show what they share.
 
+## Animation
+
+Meshes move in loops of keyframes, each a set of changes to the position, rotation and scale of some meshes. The frames belong to a section and not to each mesh, because an animation that explains something usually involves several meshes. One list of frames reads as a sequence of events and keeps the meshes in step, where a list for each mesh would have to be kept aligned by hand. It also lets a section animate meshes that an earlier one introduced. The cost is that only meshes with ids can be animated, which leaves out the entries of collections.
+
+A loop starts and ends at the scene as the author defined it. That gives every animated mesh a place to appear, to return to when the reader moves on, and to stay with reduced motion. Frames are limited to position, rotation and scale, because these can change on every frame without rebuilding a mesh.
+
+Three.js has its own keyframe system, but it has no easing between individual keyframes, and working out the poses directly takes about as much code as converting to its format.
+
 ## Code in the scene
 
 A code block tagged as a panel is moved out of the text and placed in the scene. The panel is the HTML code block the build already renders, positioned in 3D with Three's CSS3D renderer, so text stays sharp at any zoom and keeps the syntax colours. The WebGL canvas sits above it and draws a transparent "hole" where the panel is, with a dark slab behind it that casts a shadow, so meshes and panels hide each other correctly. Panels can't be partly transparent, and their text can't be selected.
