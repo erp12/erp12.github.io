@@ -36,7 +36,7 @@ Everything starts in the REPL. You describe the query as a chain of transformati
 ```
 
 ```clojure :scene
-{:edges [{:from :client :to :server :color :blue :lane -0.45}]}
+{:edges [{:from :client :to :server :color :blue :lane -0.45 :payload {}}]}
 ```
 
 ## The plan travels
@@ -74,12 +74,12 @@ HashAggregate(keys=[country], functions=[count(name)])
            :details "A JVM on a worker node that runs tasks for one stage at a time."}
           {:id :store :label "Object storage" :shape :cylinder :at [15 0] :size [2.2 1.4 2.2] :color :green
            :details "Parquet files in object storage. Each executor reads only its own partitions."}]
- :edges [{:from :server :to :e1 :color :orange}
-         {:from :server :to :e2 :color :orange}
-         {:from :server :to :e3 :color :orange}
-         {:from :store :to :e1 :color :green}
-         {:from :store :to :e2 :color :green}
-         {:from :store :to :e3 :color :green}]}
+ :edges [{:from :server :to :e1 :color :orange :payload {}}
+         {:from :server :to :e2 :color :orange :payload {}}
+         {:from :server :to :e3 :color :orange :payload {}}
+         {:from :store :to :e1 :color :green :payload {}}
+         {:from :store :to :e2 :color :green :payload {}}
+         {:from :store :to :e3 :color :green :payload {}}]}
 ```
 
 ## Executors fan out
