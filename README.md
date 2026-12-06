@@ -61,7 +61,7 @@ Each post is a directory, `content/posts/<slug>/`, which becomes `/posts/<slug>/
 
 - **Nodes:** `:at [x z]` is the centre, `:size [width height depth]`, `:shape` is `:box` (default) or `:cylinder`. `:color` is a palette keyword (`:blue :orange :violet :green :sand :red :slate`, see `src/blog/scene.clj`) or a CSS colour. A block rises out of the ground at its `:step` (default 0).
 - **Edges** run along the ground in an L shape with packets travelling from `:from` to `:to`. Packets run on an edge at its `:step` and on every edge at the last edge's step. `:lane` shifts an edge sideways to separate parallel ones, and `:packet :batch` draws flatter packets.
-- **Panels** show a code block from the post inside the scene. Tag the fence with `:panel` and the id. `:at [x y z]` is the panel's centre, `:width` its width (the height follows the content), and `:tilt` is `:facing` (square to the camera), `:upright` or `:flat`.
+- **Panels** show a code block from the post inside the scene. Tag the fence with `:panel` and the id. `:at [x y z]` is the panel's centre, `:width` its width (the height follows the content), and `:tilt` is `:facing` (square to the camera), `:upright` (standing, turned toward the camera), `:upright-left` or `:upright-right` (standing along the grid lines, like the left or right side of a block) or `:flat`.
 
 ### Shots
 

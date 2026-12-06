@@ -82,9 +82,15 @@ function makePanel({ el, at, width, tilt }, slabColor) {
   const height = el.offsetHeight * scale;
   const holder = new THREE.Group();
   holder.position.fromArray(at);
+  // A panel faces the direction it looks at. upright-left and upright-right
+  // face +z and +x, the sides of a block seen on the left and right of the screen.
+  const facing = {
+    upright:         new THREE.Vector3(1, 0, 1),
+    'upright-left':  new THREE.Vector3(0, 0, 1),
+    'upright-right': new THREE.Vector3(1, 0, 0),
+  }[tilt];
   if (tilt === 'flat') holder.rotation.x = -Math.PI / 2;
-  else if (tilt === 'upright') holder.lookAt(holder.position.clone().add(new THREE.Vector3(1, 0, 1)));
-  else holder.lookAt(holder.position.clone().add(ISO));
+  else holder.lookAt(holder.position.clone().add(facing ?? ISO));
   const html = new CSS3DObject(el);
   html.scale.setScalar(scale);
   holder.add(html);
