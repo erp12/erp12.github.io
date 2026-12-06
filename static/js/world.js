@@ -92,77 +92,64 @@ function loadSvg(group, m) {
 }
 
 // Collections stand their entries on a series of platforms joined by a rail.
-const PLATFORM = 0.15; // height of a platform
+const PLATFORM = 0.15; // height of platforms and rails
 const MARGIN = 0.15;   // between what stands on a platform and its edges
 const GAP = 0.4;       // between platforms; a platform hides the ground behind it for 1.4 times its height
-const RAIL = 0.1;      // height of a rail
-const ARROW = 0.6;     // from a key's platform to its value
 
 const largest = (meshes, axis) => Math.max(...meshes.map((m) => m.userData.size[axis]));
+const middle = ([a, b]) => (a + b) / 2;
 
-// The centres of spans of `lengths` laid end to end, GAP apart and centred on
-// 0, and the length of them all.
+// Lays `lengths` end to end, GAP apart and centred on 0. Returns the [start,
+// end] of each, and the length of them all.
 function line(lengths) {
   const length = lengths.reduce((a, b) => a + b, GAP * (lengths.length - 1));
   let start = -length / 2;
-  const centres = lengths.map((l) => { start += l + GAP; return start - GAP - l / 2; });
-  return { centres, length };
+  const spans = lengths.map((l) => { const span = [start, start + l]; start += l + GAP; return span; });
+  return { spans, length };
 }
 
-// A box on the ground that shows the shadows of what stands on it.
-function slab([x, z], [w, h, d], color) {
-  const mesh = solid(new THREE.BoxGeometry(w, h, d).translate(0, h / 2, 0), color);
-  mesh.position.set(x, 0, z);
+// A flat solid on the ground whose outline is `points` ([x, z]). Platforms and
+// their rail are one outline, so no seams show between them.
+function plate(points, color) {
+  const outline = new THREE.Shape(points.map(([x, z]) => new THREE.Vector2(x, -z)));
+  const mesh = solid(new THREE.ExtrudeGeometry(outline, { depth: PLATFORM, bevelEnabled: false }).rotateX(-Math.PI / 2), color);
   mesh.receiveShadow = true;
   return mesh;
 }
 
-// An arrow on the ground from (x, z) to a key's value, pointing along +x.
-function makeArrow(x, z, color) {
-  const neck = ARROW - 0.28, shaft = 0.07, head = 0.2;
-  const shape = new THREE.Shape([[0, -shaft], [neck, -shaft], [neck, -head], [ARROW - 0.04, 0], [neck, head], [neck, shaft], [0, shaft]]
-    .map(([a, b]) => new THREE.Vector2(a, b)));
-  const arrow = solid(new THREE.ExtrudeGeometry(shape, { depth: RAIL, bevelEnabled: false }).rotateX(-Math.PI / 2), color);
-  arrow.position.set(x, 0, z);
-  return arrow;
-}
-
-// Each fills `group` with a collection whose platforms, rail and arrows are in
-// `m.color`, and returns its size and the meshes of its entries.
+// Each fills `group` with a collection in `m.color`, and returns its size and
+// the meshes of its entries.
 const collections = {
   // Platforms from left to right, with a rail through the middle.
   seq(group, m) {
     const entries = m.entries.map((e) => makeMesh(e));
-    const d = largest(entries, 2) + 2 * MARGIN;
-    const widths = entries.map((e) => e.userData.size[0] + 2 * MARGIN);
-    const { centres, length } = line(widths);
-    entries.forEach((e, i) => {
-      e.position.set(centres[i], PLATFORM, 0);
-      group.add(slab([centres[i], 0], [widths[i], PLATFORM, d], m.color), e);
-    });
-    const run = centres.at(-1) - centres[0];
-    if (run) group.add(slab([centres[0] + run / 2, 0], [run, RAIL, 0.3 * d], m.color));
+    const d = largest(entries, 2) + 2 * MARGIN, back = -d / 2, rail = 0.3 * back;
+    const { spans, length } = line(entries.map((e) => e.userData.size[0] + 2 * MARGIN));
+    // The back half of the outline; the front half mirrors it.
+    const half = spans.flatMap(([x0, x1]) => [[x0, rail], [x0, back], [x1, back], [x1, rail]]);
+    group.add(plate([...half, ...half.map(([x, z]) => [x, -z]).reverse()], m.color), ...entries);
+    entries.forEach((e, i) => e.position.set(middle(spans[i]), PLATFORM, 0));
     return { size: [length, PLATFORM + largest(entries, 1), d], entries };
   },
-  // A platform for each key, from back to front, and an arrow from it to the
-  // value on the ground beside it. The rail runs down the left side of the
-  // platforms, because the keys would hide one between them.
+  // Platforms from back to front, each in two tones: `m.color` under the key
+  // and a paler one under the value. The rail runs down the left side, because
+  // the keys would hide one between the platforms.
   map(group, m) {
     const pairs = m.entries.map((pair) => pair.map((e) => makeMesh(e)));
-    const keys = pairs.map(([k]) => k), values = pairs.map(([, v]) => v);
-    const railW = 0.2, keyW = largest(keys, 0) + 2 * MARGIN, w = railW + keyW + ARROW + largest(values, 0);
-    const keyD = (k) => k.userData.size[2] + 2 * MARGIN;
-    const { centres, length } = line(pairs.map(([k, v]) => Math.max(keyD(k), v.userData.size[2])));
-    const keyX = -w / 2 + railW, arrowX = keyX + keyW, valueX = arrowX + ARROW; // left sides
+    const entries = pairs.flat();
+    const railW = 0.2, keyW = largest(pairs.map(([k]) => k), 0) + 2 * MARGIN, valueW = largest(pairs.map(([, v]) => v), 0) + 2 * MARGIN;
+    const { spans, length } = line(pairs.map((pair) => largest(pair, 2) + 2 * MARGIN));
+    const w = railW + keyW + valueW, left = -w / 2, keyX = left + railW, valueX = keyX + keyW;
+    const teeth = spans.flatMap(([z0, z1]) => [[keyX, z0], [valueX, z0], [valueX, z1], [keyX, z1]]);
+    group.add(plate([[left, -length / 2], ...teeth, [left, length / 2]], m.color), ...entries);
+    const paler = new THREE.Color(m.color).lerp(new THREE.Color('white'), 0.3);
     pairs.forEach(([k, v], i) => {
-      const z = centres[i];
-      k.position.set(keyX + keyW / 2, PLATFORM, z);
-      v.position.set(valueX + v.userData.size[0] / 2, 0, z);
-      group.add(slab([keyX + keyW / 2, z], [keyW, PLATFORM, keyD(k)], m.color), k, makeArrow(arrowX, z, m.color), v);
+      const [z0, z1] = spans[i], z = middle(spans[i]);
+      group.add(plate([[valueX, z0], [-left, z0], [-left, z1], [valueX, z1]], paler));
+      k.position.set(valueX - keyW / 2, PLATFORM, z);
+      v.position.set(valueX + MARGIN + v.userData.size[0] / 2, PLATFORM, z);
     });
-    const back = centres[0] - keyD(keys[0]) / 2, front = centres.at(-1) + keyD(keys.at(-1)) / 2;
-    group.add(slab([keyX - railW / 2, (back + front) / 2], [railW, RAIL, front - back], m.color));
-    return { size: [w, Math.max(PLATFORM + largest(keys, 1), largest(values, 1)), length], entries: pairs.flat() };
+    return { size: [w, PLATFORM + largest(entries, 1), length], entries };
   },
 };
 

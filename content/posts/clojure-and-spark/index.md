@@ -32,7 +32,7 @@ Clojure and Apache Spark both run on the JVM, but sharing a runtime isn't why th
                      {:shape :map :color :blue
                       :entries [[{:shape :cylinder :color :violet} {:size [0.7 0.3 0.5] :color :violet}]
                                 [{:shape :cylinder :color :sand} {:size [0.9 0.3 0.5] :color :sand}]]}]
-           :details "Three cities, each a map in one vector. A cylinder is a key, and its arrow points to its value. Keys of the same colour are the same key, and the middle map has one the others don't."}]}
+           :details "Three cities, each a map in one vector. A cylinder is a key, and the box beside it is its value. Keys of the same colour are the same key, and the middle map has one the others don't."}]}
 ```
 
 ```clojure :shot
