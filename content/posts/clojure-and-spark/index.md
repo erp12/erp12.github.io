@@ -283,11 +283,11 @@ Did you mean one of the following? [`price`, `product`, `category`].
           {:id :join :sign "join" :sign-side :top :studs 6 :at [39 -22.7] :size [6.4 1 1.8] :color :slate
            :details "Gives each order the price of its product.\n\nIn Clojure, `(map #(assoc % :price (prices (:product %))))`, where `prices` is a map from products to prices.\n\nIn Spark, `orders.join(products, \"product\")`."}
           {:id :filter :sign "filter" :sign-side :top :studs 6 :at [39 -20.9] :size [6.4 1 1.8] :color :green
-           :details "Keeps the orders from 2026.\n\nIn Clojure, `(filter #(= 2026 (year (:date %))))`.\n\nIn Spark, `.where(year($\"date\") === 2026)`."}
+           :details "Keeps the orders from 2026.\n\nIn Clojure, `(filter #(= 2026 (year (:date %))))`.\n\nIn Spark, `.where(F.year(\"date\") == 2026)`."}
           {:id :project :sign "project" :sign-side :top :studs 6 :at [39 -19.1] :size [6.4 1 1.8] :color :orange
-           :details "Keeps only the quarter and the price.\n\nIn Clojure, `(map (fn [{:keys [date price]}] {:quarter (quarter date) :price price}))`.\n\nIn Spark, `.select(quarter($\"date\").as(\"quarter\"), $\"price\")`."}
+           :details "Keeps only the quarter and the price.\n\nIn Clojure, `(map (fn [{:keys [date price]}] {:quarter (quarter date) :price price}))`.\n\nIn Spark, `.select(F.quarter(\"date\").alias(\"quarter\"), \"price\")`."}
           {:id :aggregate :sign "aggregate" :sign-side :top :studs 6 :at [39 -17.3] :size [6.4 1 1.8] :color :violet
-           :details "Adds up the prices in each quarter.\n\nIn Clojure, the reducing function `(fn [revenue {:keys [quarter price]}] (update revenue quarter (fnil + 0) price))`.\n\nIn Spark, `.groupBy(\"quarter\").agg(sum(\"price\").as(\"revenue\"))`."}
+           :details "Adds up the prices in each quarter.\n\nIn Clojure, the reducing function `(fn [revenue {:keys [quarter price]}] (update revenue quarter (fnil + 0) price))`.\n\nIn Spark, `.groupBy(\"quarter\").agg(F.sum(\"price\").alias(\"revenue\"))`."}
           ;; what goes into the first and comes out of the last
           {:id :products-in :shape :table :at [36.59 -26.95] :color :blue
            :columns ["product" "price"]
@@ -358,45 +358,49 @@ A chain of DataFrame methods is the same kind of description. Building it runs n
 (def xf
   (comp
    (map #(assoc % :price (prices (:product %))))  ; join
-   (filter #(= 2026 (year (:date %))))            ; filter
+   (filter #(= 2026 (year (:date %))))
    (map (fn [{:keys [date price]}]                ; project
           {:quarter (quarter date) :price price}))))
 
 (def add-revenue
   (completing
-   (fn [revenue {:keys [quarter price]}]          ; aggregate
+   (fn [revenue {:keys [quarter price]}]
      (update revenue quarter (fnil + 0) price))))
 
-;; over a collection
 (transduce xf add-revenue {} orders)
 ;; => {1 44.99, 2 69.98, 3 59.99}
 
-;; over a core.async channel
 (async/transduce xf add-revenue {} orders-chan)
 ```
 
-```scala :tab "Spark"
-val revenue = orders
-  .join(products, "product")               // join
-  .where(year($"date") === 2026)           // filter
-  .select(quarter($"date").as("quarter"),  // project
-          $"price")
-  .groupBy("quarter")                      // aggregate
-  .agg(sum("price").as("revenue"))
+```python :tab "Spark"
+from pyspark.sql import functions as F
+
+revenue = (
+    orders
+    .join(products, "product")
+    .where(F.year("date") == 2026)
+    .select(F.quarter("date").alias("quarter"), "price")
+    .groupBy("quarter")
+    .agg(F.sum("price").alias("revenue"))
+)
 
 revenue.collect()
-revenue.explain()
+revenue.explain()  # *(2) marks operators compiled together
+```
 
-// Part of the plan, shortened. Spark moved the filter ahead
-// of the join. The *(2) marks operators compiled into one
-// generated function.
-//
-// *(2) HashAggregate [quarter], [partial_sum(price)]
-// +- *(2) Project [quarter(date) AS quarter, price]
-//    +- *(2) BroadcastHashJoin [product], [product]
-//       +- *(2) Filter (year(date) = 2026)
-//          +- *(2) ColumnarToRow
-//             +- FileScan parquet [product, date]
+```output
+== Physical Plan ==
+...
+*(2) HashAggregate(keys=[quarter], functions=[partial_sum(price)])
++- *(2) Project [quarter(date) AS quarter, price]
+   +- *(2) BroadcastHashJoin [product], [product], Inner
+      :- *(2) Filter (year(date) = 2026)
+      :  +- *(2) ColumnarToRow
+      :     +- FileScan parquet [product, date]
+      +- BroadcastExchange
+         +- *(1) ColumnarToRow
+            +- FileScan parquet [product, price]
 ```
 
 ```clojure :shot
