@@ -173,7 +173,7 @@ cities
 
 ```clojure :scene
 {:meshes [;; a function with a slot for each column it needs, and a sign over it that shows whether it's filled
-          {:id :function :label "density" :at [19 -1.5] :size [5 1.3 3] :color :violet
+          {:id :function :label "density" :sign "λ" :sign-side :top :at [19 -1.5] :size [5 1.3 3] :color :violet
            :details "In Clojure, `(defn density [{:keys [pop area]}] (/ pop area))`.\n\nIn Spark, `def density(df: DataFrame) = df.select(($\"pop\" / $\"area\").as(\"density\"))`."}
           {:id :pop-slot :at [17.9 0.06] :size [1.95 0.24 0.12] :color "#1d1830"}
           {:id :area-slot :at [20.1 0.06] :size [1.95 0.24 0.12] :color "#1d1830"}
@@ -203,15 +203,15 @@ cities
           {:id :country-pop :shape :table :at [17.2 4.4] :color :green :columns ["pop"] :rows [[10600000] [48600000]] :scale 0}
           {:id :country-area :shape :table :at [20.98 4.4] :color :green :columns ["area"] :rows [[92000] [506000]] :scale 0}
           ;; and what comes out of the back
-          {:id :city-density :shape :table :at [19 -6.4] :color :violet :columns ["density"] :rows [[5459] [5658]]}
-          {:id :country-density :shape :table :at [19 -1.5] :color :violet :columns ["density"] :rows [[115] [96]]}]
+          {:id :city-density :shape :table :at [20.2 -6.4] :color :violet :columns ["density"] :rows [[5459] [5658]]}
+          {:id :country-density :shape :table :at [20.2 -1.5] :color :violet :columns ["density"] :rows [[115] [96]]}]
  :frames [{}
           ;; lakes have an area but no pop, so nothing comes out
           {:cities {:at [25.6 4.4]} :lakes {:at [19 4.4]} :countries {:at [29 4.4] :scale 0}
            :pop-filled {:scale 0} :area-filled {:scale 0}
            :city-pop {:scale 0} :city-area {:scale 0} :city-density {:scale 0}}
           {:lake-area {:scale 1} :countries {:at [12.4 4.4]}
-           :city-pop {:at [19.36 4.4]} :city-area {:at [20.62 4.4]} :city-density {:at [19 -1.5]}}
+           :city-pop {:at [19.36 4.4]} :city-area {:at [20.62 4.4]} :city-density {:at [20.2 -1.5]}}
           {:lake-area {:at [20.1 1.5]} :countries {:scale 1} :city-density {:scale 1}}
           {:lake-area {:at [20.1 -1.5]}}
           {:area-filled {:scale 1} :pop-missing {:scale 1}}
@@ -225,14 +225,14 @@ cities
           {:country-pop {:at [17.9 1.5]} :country-area {:at [20.1 1.5]} :cities {:scale 1}}
           {:country-pop {:at [17.9 -1.5]} :country-area {:at [20.1 -1.5]}}
           {:pop-filled {:scale 1} :area-filled {:scale 1}}
-          {:country-density {:at [19 -6.4]}}
+          {:country-density {:at [20.2 -6.4]}}
           {}
           ;; and so do cities
           {:countries {:at [25.6 4.4]} :cities {:at [19 4.4]} :lakes {:at [29 4.4] :scale 0}
            :pop-filled {:scale 0} :area-filled {:scale 0}
            :country-pop {:scale 0} :country-area {:scale 0} :country-density {:scale 0}}
           {:city-pop {:scale 1} :city-area {:scale 1} :lakes {:at [12.4 4.4]}
-           :country-pop {:at [17.2 4.4]} :country-area {:at [20.98 4.4]} :country-density {:at [19 -1.5]}}
+           :country-pop {:at [17.2 4.4]} :country-area {:at [20.98 4.4]} :country-density {:at [20.2 -1.5]}}
           {:city-pop {:at [17.9 1.5]} :city-area {:at [20.1 1.5]} :lakes {:scale 1} :country-density {:scale 1}}
           {:city-pop {:at [17.9 -1.5]} :city-area {:at [20.1 -1.5]}}
           {:pop-filled {:scale 1} :area-filled {:scale 1}}]

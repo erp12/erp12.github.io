@@ -138,9 +138,10 @@ const CHAR = 0.6 * EM; // width of a character in the monospace font
 const LINE = 1.2 * EM; // height of a line
 const textSize = (text) => [CHAR * [...text].length, 0, LINE * WIDEN_Z * Math.cos(AZIMUTH)];
 
-// `text` in the page's monospace font, on an upright plane that faces +z.
-function makeText(text, color) {
-  const [w] = textSize(text), scale = 96 / EM; // canvas pixels per unit
+// `text` in the page's monospace font, on an upright plane that faces +z. `zoom`
+// is how many times larger it will be shown, which it's drawn sharply enough for.
+function makeText(text, color, zoom = 1) {
+  const [w] = textSize(text), scale = (96 * zoom) / EM; // canvas pixels per unit
   const canvas = document.createElement('canvas');
   canvas.width = Math.max(1, Math.ceil(w * scale)); // a texture can't be empty
   canvas.height = Math.ceil(LINE * scale);
@@ -163,8 +164,8 @@ function makeText(text, color) {
 
 // `text` flat on the ground. It reads along x, with letters that point away from
 // the camera, so they look upright. `level` is how many collections it's inside.
-function makeGroundText(text, color, level) {
-  const mesh = makeText(text, color);
+function makeGroundText(text, color, level, zoom) {
+  const mesh = makeText(text, color, zoom);
   const up = new THREE.Vector3(-Math.sin(AZIMUTH), 0, -Math.cos(AZIMUTH)).multiplyScalar(WIDEN_Z);
   mesh.geometry.applyMatrix4(new THREE.Matrix4()
     .makeBasis(new THREE.Vector3(1, 0, 0), up, new THREE.Vector3(0, 1, 0)).setPosition(0, 0.005, 0));
@@ -172,11 +173,14 @@ function makeGroundText(text, color, level) {
   return mesh;
 }
 
-// `text` in white on the front of a box of size [w, h, d], as large as fits.
-function makeSign(text, [w, h, d]) {
-  const mesh = makeText(text, 'white');
-  mesh.scale.setScalar(Math.min((0.85 * w) / textSize(text)[0], (0.6 * h) / LINE));
-  mesh.position.set(0, h / 2, d / 2 + 0.005);
+// `text` in white on the front or top of a box of size [w, h, d], as large as fits.
+function makeSign(text, side, [w, h, d]) {
+  const [tw, , td] = textSize(text), top = side === 'top';
+  const zoom = Math.min((0.85 * w) / tw, top ? (0.9 * d) / td : (0.6 * h) / LINE);
+  const mesh = top ? makeGroundText(text, 'white', 0, zoom) : makeText(text, 'white', zoom);
+  mesh.scale.setScalar(zoom);
+  if (top) mesh.position.y = h;
+  else mesh.position.set(0, h / 2, d / 2 + 0.005);
   return mesh;
 }
 
@@ -300,7 +304,7 @@ function makeRegion(group, { size: [w, , d], color }) {
 
 // Pins the label `el` to a mesh of `size`. A solid shape's is over its middle.
 // A grid's or collection's is over its back edge, where it doesn't cover the
-// contents. A region's is outside its left corner, at the back or the front.
+// contents, and so is that of a box with a sign on top. A region's is outside its left corner, at the back or the front.
 function placeLabel(el, m, [w, h, d]) {
   const label = new CSS2DObject(el);
   if (m.shape === 'region') {
@@ -310,7 +314,7 @@ function placeLabel(el, m, [w, h, d]) {
     label.position.set(-w / 2, 0, front ? d / 2 : -d / 2);
     label.center.set(0, front ? 0 : 1);
   } else {
-    label.position.set(0, h + 0.35, collections[m.shape] || m.cells ? -d / 2 : 0);
+    label.position.set(0, h + 0.35, collections[m.shape] || m.cells || m.signSide === 'top' ? -d / 2 : 0);
     label.center.set(0.5, 1);
   }
   return label;
@@ -348,7 +352,7 @@ function makeMesh(m, level = 0) {
       : new THREE.BoxGeometry(w, h, d);
     geo.translate(0, h / 2, 0); // sit on the ground, so scaling y grows it upward
     mesh = solid(geo, m.color);
-    if (m.sign) mesh.add(makeSign(m.sign, size));
+    if (m.sign) mesh.add(makeSign(m.sign, m.signSide, size));
   }
   mesh.userData.size = size;
   mesh.userData.labels = entries.flatMap((e) => e.userData.labels);

@@ -291,7 +291,7 @@ A mesh can hold other meshes. `:shape :seq` draws its `:entries` in a row of box
  :transition 0.8}
 ```
 
-`:sign` is text on the front of a box, which moves and turns with it. Frames can also change meshes from earlier sections, which go back to their places when the reader moves on.
+`:sign` is text on the front of a box, or on its top with `:sign-side :top`, which moves and turns with it. Frames can also change meshes from earlier sections, which go back to their places when the reader moves on.
 
 ```clojure :shot
 {:focus [:orders] :text :left}

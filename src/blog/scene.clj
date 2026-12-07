@@ -26,6 +26,7 @@
 (def ^:private shapes (into #{:box :cylinder :svg :grid :region} fitted))
 (def ^:private svg-tilts #{:flat :upright-left :upright-right})
 (def ^:private label-sides #{:back :front})
+(def ^:private sign-sides #{:front :top})
 
 (defn- default-size
   "`mesh` with `size` unless it has its own or its shape takes none."
@@ -51,7 +52,7 @@
   the file's URL. The :at of the result is its centre. `what` names the mesh in
   errors."
   [{:keys [dir path url] :as post} what
-   {:keys [shape at src tilt size entries cells columns rows details label-side sign] :or {shape :box} :as mesh}]
+   {:keys [shape at src tilt size entries cells columns rows details label-side sign sign-side] :or {shape :box} :as mesh}]
   (let [fail! #(throw (ex-info (str path ": " what " " %) {:mesh mesh}))
         entry #(resolve-entry post (str %1 " of " what) %2)]
     (when-not (shapes shape)
@@ -59,7 +60,10 @@
     (when (and entries (not (collections shape)))
       (fail! (str "has :entries, which only " (str/join " and " (sort collections)) " meshes take")))
     (when-not (or (nil? sign) (and (= :box shape) (string? sign) (not (str/blank? sign))))
-      (fail! (str "has :sign " (pr-str sign) ", but :sign is text for the front of a :box")))
+      (fail! (str "has :sign " (pr-str sign) ", but :sign is text for the front or top of a :box")))
+    (when-not (or (nil? sign-side) (and sign (sign-sides sign-side)))
+      (fail! (str "has :sign-side " (pr-str sign-side) ", but :sign-side is where its :sign is, one of "
+                  (str/join ", " (sort sign-sides)))))
     (case shape
       :svg
       (do (when-not (and (string? src) (fs/exists? (fs/path dir src)))
@@ -297,14 +301,14 @@
      {:meshes [] :edges [] :loops [] :panels [] :defined {}}
      (map-indexed vector sections))))
 
-(defn- mesh-data [{:keys [label size shape src tilt entries cells columns rows text muted label-side sign] :as mesh}]
+(defn- mesh-data [{:keys [label size shape src tilt entries cells columns rows text muted label-side sign sign-side] :as mesh}]
   (cond-> {:label label :size size :shape (name (or shape :box)) :color (color (:color mesh))}
     src        (assoc :src src :tilt (name (or tilt :flat)))
     cells      (assoc :cells (for [row cells] (map #(some-> % color) row)))
     columns    (assoc :columns (map mesh-data columns) :rows (for [row rows] (map mesh-data row)))
     text       (assoc :text text :muted muted)
     label-side (assoc :labelSide (name label-side))
-    sign       (assoc :sign sign)
+    sign       (assoc :sign sign :signSide (name (or sign-side :front)))
     entries    (assoc :entries (for [e entries] (if (vector? e) (map mesh-data e) (mesh-data e))))))
 
 (defn- details? [mesh] (not (str/blank? (:details mesh))))
