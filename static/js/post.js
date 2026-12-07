@@ -1,0 +1,211 @@
+// The post page: one 3D scene behind the whole post. Each <section>
+// carries a shot; when a section reaches the reading line the camera eases to
+// frame the shot's focus in the part of the screen the text leaves free, and
+// the scene advances to the shot's step. Present mode shows one section at a
+// time, stepped with the keyboard, for giving the post as a talk.
+import * as THREE from 'three';
+import { CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
+import { CSS3DRenderer } from 'three/addons/renderers/CSS3DRenderer.js';
+import { TO_CAMERA, buildWorld, ease, wirePicking } from './world.js';
+
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const narrow = matchMedia('(max-width: 52rem)');
+const MOVE_MS = 1100;
+const VIEW = 12; // world units visible vertically at zoom 1
+
+const root = document.querySelector('.c-scene');
+const stage = root.querySelector('.c-scene__stage');
+const spec = JSON.parse(root.querySelector('.c-scene__world').textContent);
+const sections = [...root.querySelectorAll('.c-scene__section')];
+const shots = sections.map((s) => JSON.parse(s.dataset.shot));
+
+// Layers, back to front: code panels (HTML in 3D), the WebGL scene, mesh labels.
+// The WebGL scene punches transparent holes where panels are visible, so meshes
+// in front of a panel hide it and a panel in front of a mesh hides the mesh.
+const panelLayer = new CSS3DRenderer();
+panelLayer.domElement.className = 'c-scene__panels';
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); // throws without WebGL, leaving the plain post
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.domElement.className = 'c-scene__canvas';
+const labels = new CSS2DRenderer();
+labels.domElement.className = 'c-scene__labels';
+stage.append(panelLayer.domElement, renderer.domElement, labels.domElement);
+
+const scene = new THREE.Scene();
+const camera = new THREE.OrthographicCamera();
+
+// Styles that show the stage apply from here on, so panels can be measured.
+document.documentElement.classList.add('is-scene-ready');
+
+// Panels: move each `:panel` code block out of the text and into the scene.
+const panels = [];
+for (const [id, p] of Object.entries(spec.panels)) {
+  const el = root.querySelector(`.c-scene-panel[data-panel="${CSS.escape(id)}"]`);
+  if (!el) { console.warn(`No code block on the page is tagged :panel ${id}`); continue; }
+  // The stage is hidden from assistive technology, so a copy stays in the text for screen readers.
+  const copy = el.cloneNode(true);
+  copy.classList.add('is-screen-reader-copy');
+  el.before(copy);
+  el.classList.add('is-in-scene');
+  stage.append(el); // at its in-scene size, ready to be measured
+  panels.push({ id, el, ...p });
+}
+
+const world = buildWorld(scene, spec, panels, root);
+wirePicking(world, renderer.domElement, camera, root, (on) => stage.classList.toggle('is-pointing', on));
+
+// The camera keeps one orientation; a shot only slides it within its
+// own plane (x, y) and zooms.
+const base = world.center.clone().addScaledVector(TO_CAMERA, 100);
+camera.position.copy(base);
+camera.lookAt(world.center);
+camera.updateMatrixWorld();
+const right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
+const up = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1);
+const view = { x: 0, y: 0, zoom: 1 };
+const applyView = () => {
+  camera.position.copy(base).addScaledVector(right, view.x).addScaledVector(up, view.y);
+  camera.zoom = view.zoom;
+  camera.updateProjectionMatrix();
+};
+
+// The part of the stage, in pixels, that section i's text leaves free. Side
+// text is measured, so the CSS alone decides how wide it is.
+function freeRegion(i, w, h) {
+  const text = shots[i].text;
+  if (narrow.matches) return { x: 0, y: 0, w, h };
+  if (text === 'bottom') return { x: 0, y: 0, w, h: h * 0.6 };
+  const card = sections[i].querySelector('.c-scene__card').getBoundingClientRect();
+  const { left, right } = stage.getBoundingClientRect();
+  return text === 'left'
+    ? { x: card.right - left, y: 0, w: right - card.right, h }
+    : { x: 0, y: 0, w: card.left - left, h };
+}
+
+function framing(i) {
+  const shot = shots[i];
+  const pts = shot.focus.flatMap((id) => world.cornersAt(id, shot.step));
+  const coords = (pts.length ? pts : world.all).map((p) => {
+    const d = p.clone().sub(base);
+    return [d.dot(right), d.dot(up)];
+  });
+  const xs = coords.map((c) => c[0]), ys = coords.map((c) => c[1]);
+  const [minX, maxX, minY, maxY] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  const { width: w, height: h } = stage.getBoundingClientRect();
+  const r = freeRegion(i, w, h);
+  const pxPerUnit = h / VIEW; // at zoom 1
+  const zoom = Math.min(4, shot.zoom * 0.82 * Math.min(r.w / (maxX - minX), r.h / (maxY - minY)) / pxPerUnit);
+  const k = pxPerUnit * zoom;
+  return {
+    x: (minX + maxX) / 2 - (r.x + r.w / 2 - w / 2) / k,
+    y: (minY + maxY) / 2 + (r.y + r.h / 2 - h / 2) / k,
+    zoom,
+  };
+}
+
+// Camera moves: ease from where the camera is to the new framing.
+let move = null;
+function frame(i, instant) {
+  const to = framing(i);
+  if (instant || reducedMotion.matches) { Object.assign(view, to); move = null; return; }
+  move = { from: { ...view }, to, start: performance.now() };
+}
+function stepMove(now) {
+  if (!move) return;
+  const t = Math.min(1, (now - move.start) / MOVE_MS), e = ease(t);
+  const { from, to } = move;
+  view.x = from.x + (to.x - from.x) * e;
+  view.y = from.y + (to.y - from.y) * e;
+  view.zoom = Math.exp(Math.log(from.zoom) + (Math.log(to.zoom) - Math.log(from.zoom)) * e);
+  if (t === 1) move = null;
+}
+
+// Which section is current: in a post, the last one whose top has passed the
+// reading line; when presenting, the one the arrow keys chose.
+let current = -1;
+let presenting = false;
+function setCurrent(i, instant = false) {
+  if (i === current) return;
+  current = i;
+  if (presenting) history.replaceState(null, '', `#present/${i + 1}`);
+  sections.forEach((s, k) => s.classList.toggle('is-current', k === i));
+  root.dataset.side = shots[i].text;
+  frame(i, instant);
+}
+function fromScroll() {
+  if (presenting) return;
+  const { bottom } = stage.getBoundingClientRect();
+  const line = narrow.matches ? bottom + (innerHeight - bottom) * 0.3 : innerHeight * 0.55;
+  let i = 0;
+  sections.forEach((s, k) => { if (s.getBoundingClientRect().top < line) i = k; });
+  setCurrent(i);
+}
+let scrollQueued = false;
+addEventListener('scroll', () => {
+  if (scrollQueued) return;
+  scrollQueued = true;
+  requestAnimationFrame(() => { scrollQueued = false; fromScroll(); });
+}, { passive: true });
+
+// Presenting: one section at a time, stepped with the keyboard, for giving the post as a talk.
+const presentButton = root.querySelector('.c-scene__present');
+// The URL follows the section while presenting (#present/3), so a reload or a
+// shared link opens at the same place.
+function present(on, start) {
+  presenting = on;
+  document.documentElement.classList.toggle('is-presenting', on);
+  presentButton.textContent = on ? 'Exit' : 'Present';
+  if (on) {
+    const i = Math.max(start ?? current, 0);
+    current = -1;
+    setCurrent(i, true);
+  } else {
+    history.replaceState(null, '', location.pathname);
+    sections[current].scrollIntoView({ block: 'start' });
+    fromScroll();
+  }
+  resize();
+}
+presentButton.addEventListener('click', () => present(!presenting));
+addEventListener('keydown', (ev) => {
+  if (!presenting || ev.metaKey || ev.ctrlKey || ev.altKey) return;
+  if (['ArrowRight', 'PageDown', ' '].includes(ev.key)) setCurrent(Math.min(sections.length - 1, current + 1));
+  else if (['ArrowLeft', 'PageUp'].includes(ev.key)) setCurrent(Math.max(0, current - 1));
+  else if (ev.key === 'Home') setCurrent(0);
+  else if (ev.key === 'End') setCurrent(sections.length - 1);
+  else if (ev.key === 'Escape') present(false);
+  else return;
+  ev.preventDefault();
+});
+
+function resize() {
+  const { width, height } = stage.getBoundingClientRect();
+  if (!width || !height) return;
+  const aspect = width / height;
+  Object.assign(camera, { left: -VIEW * aspect / 2, right: VIEW * aspect / 2, top: VIEW / 2, bottom: -VIEW / 2,
+                          near: -300, far: 300 });
+  renderer.setSize(width, height);
+  labels.setSize(width, height);
+  panelLayer.setSize(width, height);
+  if (current >= 0) frame(current, true);
+  applyView();
+}
+new ResizeObserver(resize).observe(stage);
+
+resize();
+const presentHash = location.hash.match(/^#present(?:\/(\d+))?$/);
+if (presentHash) present(true, Math.min(sections.length, Number(presentHash[1] || 1)) - 1);
+else { fromScroll(); frame(current, true); }
+
+const timer = new THREE.Timer();
+renderer.setAnimationLoop((now) => {
+  timer.update(now);
+  stepMove(now);
+  applyView();
+  world.update(shots[current].step, timer.getDelta(), reducedMotion.matches);
+  panelLayer.render(scene, camera);
+  renderer.render(scene, camera);
+  labels.render(scene, camera);
+});
