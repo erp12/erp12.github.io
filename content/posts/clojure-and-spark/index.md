@@ -168,66 +168,46 @@ cities
 ```
 
 ```clojure :shot
-{:focus [:clj-fn :clj-misfit :clj-city :clj-density :spark-fn :spark-misfit :spark-city :spark-density] :text :left}
+{:focus [:function :misfit :city :density] :text :left :zoom 1.15}
 ```
 
 ```clojure :scene
-{:meshes [;; a function is a gate, with a plate for each field it needs
-          {:id :clj-fn :label "Clojure function" :shape :blocks :at [16.6 0] :size [3.5 2.1 0.4]
-           :cells [[:green :green            :green           :green            :green]
-                   [:green ["#2b5c43" :id]   :green           :green            :green]
-                   [:green ["#2b5c43" :name] ["#2b5c43" :pop] ["#2b5c43" :area] :green]]
-           :details "`(defn density [{:keys [id name pop area]}] {:id id :name name :density (/ pop area)})`, with a Malli schema that requires the four keys."}
-          {:id :spark-fn :label "Spark query" :shape :blocks :at [20.7 0] :size [3.5 2.1 0.4]
-           :cells [[:orange :orange            :orange           :orange            :orange]
-                   [:orange ["#8f4319" "id"]   :orange           :orange            :orange]
-                   [:orange ["#8f4319" "name"] ["#8f4319" "pop"] ["#8f4319" "area"] :orange]]
-           :details "`cities.select($\"id\", $\"name\", ($\"pop\" / $\"area\").as(\"density\"))`"}
+{:meshes [;; a gate, with a plate for each field the function needs
+          {:id :function :label "Function" :shape :blocks :at [19 0] :size [3.5 2.1 0.4]
+           :cells [[:sand :sand              :sand             :sand              :sand]
+                   [:sand ["#75623a" "id"]   :sand             :sand              :sand]
+                   [:sand ["#75623a" "name"] ["#75623a" "pop"] ["#75623a" "area"] :sand]]
+           :details "In Clojure, `(defn density [{:keys [id name pop area]}] {:id id :name name :density (/ pop area)})`, with a Malli schema that requires the four keys.\n\nIn Spark, `cities.select($\"id\", $\"name\", ($\"pop\" / $\"area\").as(\"density\"))`."}
           ;; no area, so one plate stays uncovered
-          {:id :clj-misfit :shape :blocks :at [16.25 0.46] :size [1.36 1.36 0.5]
-           :cells [[[:blue :id]   [:slate :zip]]
-                   [[:blue :name] [:blue :pop]]]}
-          {:id :spark-misfit :shape :blocks :at [20.35 0.46] :size [1.36 1.36 0.5]
+          {:id :misfit :shape :blocks :at [18.65 0.46] :size [1.36 1.36 0.5]
            :cells [[[:blue "id"]   [:slate "zip"]]
                    [[:blue "name"] [:blue "pop"]]]}
-          {:id :clj-missing :label "Missing" :shape :blocks :at [17.3 0.24] :size [0.7 0.7 0.08] :cells [[[:red :area]]]}
-          {:id :spark-missing :label "Missing" :shape :blocks :at [21.4 0.24] :size [0.7 0.7 0.08] :cells [[[:red "area"]]]}
+          {:id :missing :label "Missing" :shape :blocks :at [19.7 0.24] :size [0.7 0.7 0.08] :cells [[[:red "area"]]]}
           ;; covers every plate, and has fields to spare
-          {:id :clj-city :shape :blocks :at [16.6 5.2] :size [2.04 1.36 0.5]
-           :cells [[[:blue :id]   [:slate :zip] [:slate :tz]]
-                   [[:blue :name] [:blue :pop]  [:blue :area]]]}
-          {:id :spark-city :shape :blocks :at [20.7 5.2] :size [2.04 1.36 0.5]
+          {:id :city :shape :blocks :at [19 5.2] :size [2.04 1.36 0.5]
            :cells [[[:blue "id"]   [:slate "zip"] [:slate "tz"]]
                    [[:blue "name"] [:blue "pop"]  [:blue "area"]]]}
           ;; what comes out
-          {:id :clj-density :shape :blocks :at [16.6 -4] :size [1 2.04 0.5]
-           :cells [[[:blue :id]] [[:blue :name]] [[:violet :density]]]}
-          {:id :spark-density :shape :blocks :at [20.7 -4] :size [1 2.04 0.5]
+          {:id :density :shape :blocks :at [19 -4] :size [1 2.04 0.5]
            :cells [[[:blue "id"]] [[:blue "name"]] [[:violet "density"]]]}]
  :frames [;; the gate stays shut, and the misfit falls and is cleared away with the last result
           {}
-          {:clj-misfit {:at [16.25 1] :tip 90} :spark-misfit {:at [20.35 1] :tip 90}}
+          {:misfit {:at [18.65 1] :tip 90}}
           {}
-          {:clj-misfit {:scale 0} :clj-missing {:scale 0} :clj-density {:scale 0}
-           :spark-misfit {:scale 0} :spark-missing {:scale 0} :spark-density {:scale 0}}
+          {:misfit {:scale 0} :missing {:scale 0} :density {:scale 0}}
           ;; the city covers every plate
-          {:clj-city {:at [16.6 2.8]} :clj-density {:at [16.6 -0.9]} :clj-misfit {:at [16.25 5.2] :tip 0}
-           :spark-city {:at [20.7 2.8]} :spark-density {:at [20.7 -0.9]} :spark-misfit {:at [20.35 5.2] :tip 0}}
-          {:clj-city {:at [16.6 0.46]} :spark-city {:at [20.7 0.46]}}
+          {:city {:at [19 2.8]} :density {:at [19 -0.9]} :misfit {:at [18.65 5.2] :tip 0}}
+          {:city {:at [19 0.46]}}
           {}
           ;; so the gate opens, and closes behind it
-          {:clj-fn {:raise -2.2} :spark-fn {:raise -2.2}}
-          {:clj-city {:at [16.6 -0.9]} :spark-city {:at [20.7 -0.9]}}
-          {:clj-fn {:raise 0} :spark-fn {:raise 0}}
+          {:function {:raise -2.2}}
+          {:city {:at [19 -0.9]}}
+          {:function {:raise 0}}
           ;; it comes out as something else, and the next misfit arrives
-          {:clj-city {:scale 0} :clj-density {:scale 1}
-           :spark-city {:scale 0} :spark-density {:scale 1}}
-          {:clj-density {:at [16.6 -2.4]} :clj-city {:at [16.6 5.2]} :clj-misfit {:scale 1}
-           :spark-density {:at [20.7 -2.4]} :spark-city {:at [20.7 5.2]} :spark-misfit {:scale 1}}
-          {:clj-density {:at [16.6 -4]} :clj-misfit {:at [16.25 2.8]}
-           :spark-density {:at [20.7 -4]} :spark-misfit {:at [20.35 2.8]}}
-          {:clj-misfit {:at [16.25 0.46]} :clj-city {:scale 1}
-           :spark-misfit {:at [20.35 0.46]} :spark-city {:scale 1}}]
+          {:city {:scale 0} :density {:scale 1}}
+          {:density {:at [19 -2.4]} :city {:at [19 5.2]} :misfit {:scale 1}}
+          {:density {:at [19 -4]} :misfit {:at [18.65 2.8]}}
+          {:misfit {:at [18.65 0.46]} :city {:scale 1}}]
  :transition 0.7
  :ease :linear}
 ```
