@@ -288,6 +288,18 @@ In Clojure, code is data. A form is a list that macros can inspect and rewrite b
 
 Spark's queries are data too. A DataFrame is a tree of logical operators, and Catalyst optimizes it with rules that pattern-match on subtrees and return rewritten trees: pushing a filter below a join, folding constants, pruning unused columns. Clojure developers write the same kind of program with `clojure.walk` or Meander. Spark Connect makes the plan literal data on the wire. The client sends an unresolved plan as a Protocol Buffers message, which a Clojure client can build from ordinary maps and vectors.
 
+
+```clojure :shot
+{:focus [:clj-logo :catalyst] :text :bottom}
+```
+
+## Problems
+
+Despite the many alignments between the design principles of both Clojure and Spark, it is relatively rare to see the two technologies used together. 
+
+Ultimately this comes down to some technical implementation friction. Over the years many ambitious projects have attempted to engineer clever solutions. After all, both projects are JVM hosted and Clojure has robust interop constructs. Just use the Spark classes directly ... right?
+
+
 ```clojure :shot
 {:focus [:repl :scala :driver] :text :left}
 ```
