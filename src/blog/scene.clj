@@ -23,7 +23,7 @@
 
 (def ^:private collections #{:seq :map})
 (def ^:private fitted "Shapes that fit what they hold, so take no :size." (conj collections :table))
-(def ^:private shapes (into #{:box :cylinder :svg :grid :region} fitted))
+(def ^:private shapes (into #{:box :cylinder :svg :grid :blocks :region} fitted))
 (def ^:private svg-tilts #{:flat :upright-left :upright-right})
 (def ^:private label-sides #{:back :front})
 
@@ -33,6 +33,19 @@
   (if (fitted (:shape mesh)) mesh (merge {:size size} mesh)))
 
 (defn- text [s] {:shape :text :text s})
+
+(defn- rows?
+  "Whether `cells` is one or more rows of cells, all the same length."
+  [cells]
+  (and (sequential? cells) (seq cells) (every? #(and (sequential? %) (seq %)) cells)
+       (apply = (map count cells))))
+
+(defn- block
+  "The {:color :text} of a block written as a colour or as [colour value]."
+  [cell]
+  (if (vector? cell)
+    (let [[c v] cell] {:color c :text (if (string? v) v (pr-str v))})
+    {:color cell}))
 
 (defn- point? [v] (and (vector? v) (= 2 (count v)) (every? number? v)))
 
@@ -67,10 +80,14 @@
           (assoc mesh :src (str url src)))
 
       :grid
-      (if (and (sequential? cells) (seq cells) (every? #(and (sequential? %) (seq %)) cells)
-               (apply = (map count cells)))
+      (if (rows? cells)
         mesh
         (fail! "needs :cells, a vector of rows of colours, all the same length, with nil for an empty cell"))
+
+      :blocks
+      (if (and (rows? cells) (every? #(or (not (coll? %)) (and (vector? %) (= 2 (count %)))) (apply concat cells)))
+        (assoc mesh :cells (for [row cells] (map #(some-> % block) row)))
+        (fail! "needs :cells, a vector of rows, all the same length, of colours or [colour text] pairs, with nil for a gap"))
 
       :table
       (do (when size
@@ -197,14 +214,15 @@
   should be."
   {:at    [point? "[x z]"]
    :turn  [number? "a number of degrees"]
+   :tip   [#(and (number? %) (<= 0 % 90)) "a number of degrees from 0 to 90"]
    :scale [#(and (number? %) (not (neg? %))) "a number that isn't negative"]
    :hide  [sequential? "a vector of fields and positions"]})
 
 (defn- resolve-loop
   "Checks the :frames of a scene fence and turns them into
   {:transition :pause :ease :poses {id [pose …]}}. Each mesh they patch has a pose for the
-  scene as written and one for each frame, with all of :at, :turn, :scale and
-  :shown. `meshes` and `edges` are those defined so far, with the meshes resolved."
+  scene as written and one for each frame, with all of :at, :turn, :tip,
+  :scale and :shown. `meshes` and `edges` are those defined so far, with the meshes resolved."
   [{:keys [path]} meshes edges {:keys [frames transition pause ease] :or {transition 1 pause 0 ease :smooth}}]
   (let [fail!   #(throw (ex-info (str path ": " %) {:frames frames}))
         by-id   (into {} (map (juxt :id identity)) meshes)
@@ -237,7 +255,7 @@
      :ease  ease
      :poses (into {} (for [id (distinct (mapcat keys frames))]
                        [id (vec (reductions merge
-                                            (merge {:turn 0 :scale 1} (select-keys (by-id id) [:at :shown]))
+                                            (merge {:turn 0 :tip 0 :scale 1} (select-keys (by-id id) [:at :shown]))
                                             (map #(change id (id %)) frames)))]))}))
 
 (defn world
@@ -295,7 +313,9 @@
 (defn- mesh-data [{:keys [label size shape src tilt entries cells columns rows text muted label-side] :as mesh}]
   (cond-> {:label label :size size :shape (name (or shape :box)) :color (color (:color mesh))}
     src        (assoc :src src :tilt (name (or tilt :flat)))
-    cells      (assoc :cells (for [row cells] (map #(some-> % color) row)))
+    cells      (assoc :cells (for [row cells]
+                               (for [cell row]
+                                 (if (map? cell) (update cell :color color) (some-> cell color)))))
     columns    (assoc :columns (map mesh-data columns) :rows (for [row rows] (map mesh-data row)))
     text       (assoc :text text :muted muted)
     label-side (assoc :labelSide (name label-side))

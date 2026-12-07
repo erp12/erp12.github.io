@@ -168,16 +168,70 @@ cities
 ```
 
 ```clojure :shot
-{:focus [:clj-shape :spark-analyzer] :text :left}
+{:focus [:clj-fn :clj-misfit :clj-city :clj-density :spark-fn :spark-misfit :spark-city :spark-density] :text :left}
 ```
 
 ```clojure :scene
-{:meshes [{:id :clj-shape :label "spec and Malli" :at [19 -2.6] :size [2.4 0.9 2] :color :blue}
-          {:id :spark-analyzer :label "Analyzer" :at [19 2.6] :size [2.4 0.9 2] :color :orange}]
- :edges [{:from :clj-shape :to :spark-analyzer :color :violet}]}
+{:meshes [;; a function is a screen, with a hole the shape of the fields it needs
+          {:id :clj-fn :label "Clojure function" :shape :blocks :at [16.6 0] :size [3.5 2.1 0.4]
+           :cells [[:green :green :green :green :green]
+                   [:green nil    :green :green :green]
+                   [:green nil    nil    nil    :green]]
+           :details "`(defn density [{:keys [id name pop area]}] {:id id :name name :density (/ pop area)})`, with a Malli schema that requires the four keys."}
+          {:id :spark-fn :label "Spark query" :shape :blocks :at [20.7 0] :size [3.5 2.1 0.4]
+           :cells [[:orange :orange :orange :orange :orange]
+                   [:orange nil     :orange :orange :orange]
+                   [:orange nil     nil     nil     :orange]]
+           :details "`cities.select($\"id\", $\"name\", ($\"pop\" / $\"area\").as(\"density\"))`"}
+          ;; zip instead of area, so it doesn't fit
+          {:id :clj-misfit :shape :blocks :at [16.25 0.8] :size [1.36 1.36 0.5]
+           :cells [[[:blue :id]   [:red :zip]]
+                   [[:blue :name] [:blue :pop]]]}
+          {:id :spark-misfit :shape :blocks :at [20.35 0.8] :size [1.36 1.36 0.5]
+           :cells [[[:blue "id"]   [:red "zip"]]
+                   [[:blue "name"] [:blue "pop"]]]}
+          {:id :clj-error :label "No :area" :shape :region :label-side :front
+           :at [15.35 0.4] :size [1.8 2.2] :color :red}
+          {:id :spark-error :label "No area" :shape :region :label-side :front
+           :at [19.45 0.4] :size [1.8 2.2] :color :red}
+          ;; every field, so it fits
+          {:id :clj-city :shape :blocks :at [16.6 5.6] :size [2.04 1.36 0.5]
+           :cells [[[:blue :id]   nil          nil]
+                   [[:blue :name] [:blue :pop] [:blue :area]]]}
+          {:id :spark-city :shape :blocks :at [20.7 5.6] :size [2.04 1.36 0.5]
+           :cells [[[:blue "id"]   nil           nil]
+                   [[:blue "name"] [:blue "pop"] [:blue "area"]]]}
+          ;; what comes out
+          {:id :clj-density :shape :blocks :at [16.6 -4] :size [1 2.04 0.5]
+           :cells [[[:blue :id]] [[:blue :name]] [[:violet :density]]]}
+          {:id :spark-density :shape :blocks :at [20.7 -4] :size [1 2.04 0.5]
+           :cells [[[:blue "id"]] [[:blue "name"]] [[:violet "density"]]]}]
+ :frames [;; the misfit is knocked over, then cleared away with the last result
+          {:clj-misfit {:at [16.25 1] :tip 90} :spark-misfit {:at [20.35 1] :tip 90}}
+          {}
+          {:clj-misfit {:scale 0} :clj-error {:scale 0} :clj-density {:scale 0}
+           :spark-misfit {:scale 0} :spark-error {:scale 0} :spark-density {:scale 0}}
+          ;; the city goes through the hole
+          {:clj-city {:at [16.6 2.8]} :clj-density {:at [16.6 -0.8]}
+           :spark-city {:at [20.7 2.8]} :spark-density {:at [20.7 -0.8]}}
+          {:clj-city {:at [16.6 0]} :spark-city {:at [20.7 0]}}
+          ;; and comes out as something else
+          {:clj-city {:at [16.6 -0.8] :scale 0} :clj-density {:scale 1}
+           :spark-city {:at [20.7 -0.8] :scale 0} :spark-density {:scale 1}}
+          {:clj-density {:at [16.6 -2.4]} :spark-density {:at [20.7 -2.4]}}
+          {:clj-density {:at [16.6 -4]} :spark-density {:at [20.7 -4]}
+           :clj-misfit {:at [16.25 5.6] :tip 0} :spark-misfit {:at [20.35 5.6] :tip 0}
+           :clj-city {:at [16.6 5.6]} :spark-city {:at [20.7 5.6]}}
+          ;; the next misfit hits the screen
+          {:clj-misfit {:scale 1} :spark-misfit {:scale 1}}
+          {:clj-misfit {:at [16.25 3]} :spark-misfit {:at [20.35 3]}}
+          {:clj-misfit {:at [16.25 0.45]} :spark-misfit {:at [20.35 0.45]}
+           :clj-city {:scale 1} :spark-city {:scale 1}}]
+ :transition 0.7
+ :ease :linear}
 ```
 
-## Checking shape, not type
+## Structure is all you need
 
 A Clojure function states what it needs from its argument by destructuring the keys it uses, and ignores everything else. spec and Malli describe data the same way, by the keys it has and predicates on their values. Malli's map schemas accept extra keys unless they're declared closed.
 
