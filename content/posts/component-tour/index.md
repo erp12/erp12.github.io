@@ -277,7 +277,7 @@ A mesh can hold other meshes. `:shape :seq` draws its `:entries` in a row of box
 
 ## Animation
 
-`:frames` animates the scene while the reader is in its section. Each frame maps the ids of meshes to what changes: `:at` moves a mesh, `:raise` lifts it or sinks it into the ground, `:turn` rotates it by degrees, `:tip` knocks it over and `:scale` resizes it. Anything a frame leaves out stays as it was in the frame before. After the last frame, everything returns to where it started and the loop repeats. `:transition` is how many seconds it takes to reach each frame, and `:pause` is how many seconds each frame stays before the next:
+`:frames` animates the scene while the reader is in its section. Each frame maps the ids of meshes to what changes: `:at` moves a mesh, `:turn` rotates it by degrees and `:scale` resizes it. Anything a frame leaves out stays as it was in the frame before. After the last frame, everything returns to where it started and the loop repeats. `:transition` is how many seconds it takes to reach each frame, and `:pause` is how many seconds each frame stays before the next:
 
 ```clojure
 {:meshes [{:id :task :at [1 22]
@@ -327,54 +327,22 @@ Frames can also change what a collection or table holds. `:hide` lists the parts
 ```
 
 ```clojure :shot
-{:focus [:wall :key :brick] :text :right}
+{:focus [:row] :text :right}
 ```
 
 ```clojure :scene
-{:meshes [{:id :wall :label "Wall" :shape :blocks :at [3 33] :size [5 3 0.5]
-           :cells [[:green :green :green :green :green]
-                   [:green nil    :green :green :green]
-                   [:green nil    :green :green :green]]}
-          {:id :key :shape :blocks :at [2 36] :size [0.96 1.96 0.5]
-           :cells [[[:blue :id]]
-                   [[:blue :name]]]}
-          {:id :brick :shape :blocks :at [4 36] :size [0.96 1.96 0.5]
-           :cells [[[:red :zip]]
-                   [[:red :code]]]}]
- :frames [{:key {:at [2 33]} :brick {:at [4 33.5]}}
-          {:key {:at [2 30]} :brick {:at [4 34] :tip 90}}
-          {:key {:scale 0} :brick {:scale 0}
-           :wall {:raise -3.1}}
-          {:key {:at [2 36]} :brick {:at [4 36] :tip 0}
-           :wall {:raise 0}}]
- :ease :linear}
+{:frames [{:row {:highlight {:name :green}}}
+          {:row {:highlight {:name :green :population :red}}}]
+ :pause 0.5}
 ```
 
-## Blocks
+## Highlighting fields
 
-`:shape :blocks` stands blocks on top of each other. `:cells` is drawn as it looks from the front, from the top row down: a colour is a block, `[colour value]` is a block with a value written on it, and `nil` is a gap that other meshes can pass through. In the frames, `:tip` knocks one mesh forward and `:raise` sinks the wall into the ground:
+`:highlight` makes fields of a `:map` stand out, each in its own colour. Like `:hide`, each one replaces the one before, and a mesh can be defined with one. These frames change the map from an earlier section:
 
 ```clojure
-{:meshes [{:id :wall :label "Wall" :shape :blocks
-           :at [3 33] :size [5 3 0.5]
-           :cells [[:green :green :green :green :green]
-                   [:green nil    :green :green :green]
-                   [:green nil    :green :green :green]]}
-          {:id :key :shape :blocks
-           :at [2 36] :size [0.96 1.96 0.5]
-           :cells [[[:blue :id]]
-                   [[:blue :name]]]}
-          {:id :brick :shape :blocks
-           :at [4 36] :size [0.96 1.96 0.5]
-           :cells [[[:red :zip]]
-                   [[:red :code]]]}]
- :frames [{:key {:at [2 33]} :brick {:at [4 33.5]}}
-          {:key {:at [2 30]}
-           :brick {:at [4 34] :tip 90}}
-          {:key {:scale 0} :brick {:scale 0}
-           :wall {:raise -3.1}}
-          {:key {:at [2 36]}
-           :brick {:at [4 36] :tip 0}
-           :wall {:raise 0}}]
- :ease :linear}
+{:frames [{:row {:highlight {:name :green}}}
+          {:row {:highlight {:name :green
+                             :population :red}}}]
+ :pause 0.5}
 ```

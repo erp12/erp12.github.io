@@ -168,48 +168,47 @@ cities
 ```
 
 ```clojure :shot
-{:focus [:function :misfit :city :density] :text :left :zoom 1.15}
+{:focus [:density :city :country :lake] :text :left :zoom 1.1}
 ```
 
 ```clojure :scene
-{:meshes [;; a gate, with a plate for each field the function needs
-          {:id :function :label "Function" :shape :blocks :at [19 0] :size [3.5 2.1 0.4]
-           :cells [[:sand :sand              :sand             :sand              :sand]
-                   [:sand ["#75623a" "id"]   :sand             :sand              :sand]
-                   [:sand ["#75623a" "name"] ["#75623a" "pop"] ["#75623a" "area"] :sand]]
-           :details "In Clojure, `(defn density [{:keys [id name pop area]}] {:id id :name name :density (/ pop area)})`, with a Malli schema that requires the four keys.\n\nIn Spark, `cities.select($\"id\", $\"name\", ($\"pop\" / $\"area\").as(\"density\"))`."}
-          ;; no area, so one plate stays uncovered
-          {:id :misfit :shape :blocks :at [18.65 0.46] :size [1.36 1.36 0.5]
-           :cells [[[:blue "id"]   [:slate "zip"]]
-                   [[:blue "name"] [:blue "pop"]]]}
-          {:id :missing :label "Missing" :shape :blocks :at [19.7 0.24] :size [0.7 0.7 0.08] :cells [[[:red "area"]]]}
-          ;; covers every plate, and has fields to spare
-          {:id :city :shape :blocks :at [19 5.2] :size [2.04 1.36 0.5]
-           :cells [[[:blue "id"]   [:slate "zip"] [:slate "tz"]]
-                   [[:blue "name"] [:blue "pop"]  [:blue "area"]]]}
-          ;; what comes out
-          {:id :density :shape :blocks :at [19 -4] :size [1 2.04 0.5]
-           :cells [[[:blue "id"]] [[:blue "name"]] [[:violet "density"]]]}]
- :frames [;; the gate stays shut, and the misfit falls and is cleared away with the last result
-          {}
-          {:misfit {:at [18.65 1] :tip 90}}
-          {}
-          {:misfit {:scale 0} :missing {:scale 0} :density {:scale 0}}
-          ;; the city covers every plate
-          {:city {:at [19 2.8]} :density {:at [19 -0.9]} :misfit {:at [18.65 5.2] :tip 0}}
-          {:city {:at [19 0.46]}}
-          {}
-          ;; so the gate opens, and closes behind it
-          {:function {:raise -2.2}}
-          {:city {:at [19 -0.9]}}
-          {:function {:raise 0}}
-          ;; it comes out as something else, and the next misfit arrives
-          {:city {:scale 0} :density {:scale 1}}
-          {:density {:at [19 -2.4]} :city {:at [19 5.2]} :misfit {:scale 1}}
-          {:density {:at [19 -4]} :misfit {:at [18.65 2.8]}}
-          {:misfit {:at [18.65 0.46]} :city {:scale 1}}]
+{:meshes [{:id :density :label "density(pop, area)" :shape :region :at [17.1 -7.6] :size [3.8 14] :color :sand}
+          {:id :city :label "City" :shape :map :at [22.7 -4.9] :color :blue
+           :entries [[pop 545923]
+                     [area 100]
+                     [airport "LIS"]
+                     [density 5459]]
+           :highlight {density :sand}}
+          {:id :country :label "Country" :shape :map :at [22.7 0.4] :color :violet
+           :entries [[capital "Lisbon"]
+                     [area 92000]
+                     [pop 10600000]
+                     [density 115]]
+           :highlight {density :sand}}
+          {:id :lake :label "Lake" :shape :map :at [19 4.8] :color :slate
+           :entries [[area 580]
+                     [depth 310]
+                     [pop missing]]
+           :highlight {area :green pop :red}}]
+ :frames [{}
+          ;; the lake is turned away, and the others start again
+          {:lake {:at [15.3 4.8] :hide [pop] :highlight {}} :city {:scale 0} :country {:scale 0}}
+          {:city {:at [15.3 -4.9] :hide [density] :highlight {}}
+           :country {:at [15.3 0.4] :hide [density] :highlight {}}}
+          {:city {:scale 1} :country {:scale 1}}
+          ;; the city has what the function needs
+          {:city {:at [19 -4.9]}}
+          {:city {:highlight {pop :green area :green}}}
+          {:city {:hide [] :highlight {pop :green area :green density :sand}}}
+          ;; so does the country
+          {:city {:at [22.7 -4.9] :highlight {density :sand}} :country {:at [19 0.4]}}
+          {:country {:highlight {pop :green area :green}}}
+          {:country {:hide [] :highlight {pop :green area :green density :sand}}}
+          ;; the lake doesn't
+          {:country {:at [22.7 0.4] :highlight {density :sand}} :lake {:at [19 4.8]}}
+          {:lake {:highlight {area :green}}}]
  :transition 0.7
- :ease :linear}
+ :pause 0.4}
 ```
 
 ## Structure is all you need
