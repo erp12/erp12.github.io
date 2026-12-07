@@ -410,73 +410,101 @@ Clojure developers write programs by evaluating forms in a running REPL connecte
 Spark is built for the same workflow. `spark-shell` and `pyspark` start a session with the cluster attached, and much Spark work starts in a notebook. The same DataFrame code then runs unchanged as a scheduled job through `spark-submit`. A Clojure REPL attached to a Spark session combines the two: the session holds cached DataFrames and the cluster's executors while you redefine functions around it.
 
 ```clojure :shot
-{:focus [:v1-call :v2-call :v3-call :leaf-ax :leaf-gy] :text :right}
+{:focus [:dataframes :ab :gh] :text :right}
 ```
 
 ```clojure :scene
-{:meshes [;; a vector of eight keywords, as a tree
-          {:id :v1 :sign "v1" :sign-side :top :at [39 -1] :size [1.6 0.5 1.6] :color :blue}
-          {:id :v1-left :at [36.9 3.5] :size [1 0.5 1] :color :blue}
-          {:id :v1-right :at [41.1 3.5] :size [1 0.5 1] :color :blue}
-          {:id :leaf-ab :sign ":a :b" :sign-side :top :at [35.55 8] :size [1.7 0.4 1.1] :color :blue}
-          {:id :leaf-cd :sign ":c :d" :sign-side :top :at [37.85 8] :size [1.7 0.4 1.1] :color :blue}
-          {:id :leaf-ef :sign ":e :f" :sign-side :top :at [40.15 8] :size [1.7 0.4 1.1] :color :blue}
-          {:id :leaf-gh :sign ":g :h" :sign-side :top :at [42.45 8] :size [1.7 0.4 1.1] :color :blue}
-          ;; the nodes that the first call adds
-          {:id :v2 :sign "v2" :sign-side :top :at [34.2 -1] :size [1.6 0.5 1.6] :color :orange}
-          {:id :v2-left :at [34.1 3.5] :size [1 0.5 1] :color :orange}
-          {:id :leaf-ax :sign ":a :x" :sign-side :top :at [33.25 8] :size [1.7 0.4 1.1] :color :orange}
-          ;; the nodes that the second call adds
-          {:id :v3 :sign "v3" :sign-side :top :at [43.8 -1] :size [1.6 0.5 1.6] :color :green}
-          {:id :v3-right :at [43.9 3.5] :size [1 0.5 1] :color :green}
-          {:id :leaf-gy :sign ":g :y" :sign-side :top :at [44.75 8] :size [1.7 0.4 1.1] :color :green}
-          ;; The calls, on specks of their own, so that each shows before the root it returns.
-          {:id :v1-call :label "[:a :b … :h]" :at [39 -2.5] :size [0.01 0.01 0.01] :color :blue}
-          {:id :v2-call :label "(assoc v1 1 :x)" :at [34.2 -2.5] :size [0.01 0.01 0.01] :color :orange}
-          {:id :v3-call :label "(assoc v2 7 :y)" :at [43.8 -2.5] :size [0.01 0.01 0.01] :color :green}]
- :edges [{:from :v1 :to :v1-left :route :straight :color :blue}
-         {:from :v1 :to :v1-right :route :straight :color :blue}
-         {:from :v1-left :to :leaf-ab :route :straight :color :blue}
-         {:from :v1-left :to :leaf-cd :route :straight :color :blue}
-         {:from :v1-right :to :leaf-ef :route :straight :color :blue}
-         {:from :v1-right :to :leaf-gh :route :straight :color :blue}
-         ;; v2 shares the right half of v1
-         {:from :v2 :to :v2-left :route :straight :color :orange}
-         {:from :v2 :to :v1-right :route :straight :color :orange}
-         {:from :v2-left :to :leaf-ax :route :straight :color :orange}
-         {:from :v2-left :to :leaf-cd :route :straight :color :orange}
-         ;; v3 shares the left half of v2
-         {:from :v3 :to :v2-left :route :straight :color :green}
-         {:from :v3 :to :v3-right :route :straight :color :green}
-         {:from :v3-right :to :leaf-ef :route :straight :color :green}
-         {:from :v3-right :to :leaf-gy :route :straight :color :green}]
- :frames [{}
+{:meshes [;; a query plan, with the DataFrame that each operator returns
+          {:id :plan-orders :sign "orders" :sign-side :top :at [36.8 10] :size [2.6 0.5 1.2] :color :blue}
+          {:id :plan-products :sign "products" :sign-side :top :at [41.2 10] :size [2.6 0.5 1.2] :color :blue}
+          {:id :plan-sales :label "sales" :sign "join" :sign-side :top :at [39 6.8] :size [2.6 0.5 1.2] :color :slate}
+          {:id :plan-recent :label "recent" :sign "filter" :sign-side :top :at [39 3.6] :size [2.6 0.5 1.2] :color :green}
+          {:id :plan-revenue :label "revenue" :sign "aggregate" :sign-side :top :at [36.8 0.4] :size [2.6 0.5 1.2] :color :violet}
+          {:id :plan-units :label "units" :sign "aggregate" :sign-side :top :at [41.2 0.4] :size [2.6 0.5 1.2] :color :violet}
+          ;; three versions of a vector, each in the colour of the nodes it adds
+          {:id :ab :sign ":a :b" :sign-side :top :at [34.8 10] :size [2 0.5 1.2] :color :blue :scale 0}
+          {:id :cd :sign ":c :d" :sign-side :top :at [37.6 10] :size [2 0.5 1.2] :color :blue :scale 0}
+          {:id :v1 :sign "v1" :sign-side :top :at [36.2 5.2] :size [1.6 0.5 1.2] :color :blue :scale 0}
+          {:id :ef :sign ":e :f" :sign-side :top :at [40.4 10] :size [2 0.5 1.2] :color :orange :scale 0}
+          {:id :v2-right :at [40.4 5.2] :size [1.2 0.5 1.2] :color :orange :scale 0}
+          {:id :v2 :sign "v2" :sign-side :top :at [37.4 0.4] :size [1.6 0.5 1.2] :color :orange :scale 0}
+          {:id :gh :sign ":g :h" :sign-side :top :at [43.2 10] :size [2 0.5 1.2] :color :green :scale 0}
+          {:id :v3-right :at [43.2 5.2] :size [1.2 0.5 1.2] :color :green :scale 0}
+          {:id :v3 :sign "v3" :sign-side :top :at [41.8 0.4] :size [1.6 0.5 1.2] :color :green :scale 0}]
+ :edges [{:from :plan-sales :to :plan-orders :route :straight :color :slate}
+         {:from :plan-sales :to :plan-products :route :straight :color :slate}
+         {:from :plan-recent :to :plan-sales :route :straight :color :green}
+         {:from :plan-revenue :to :plan-recent :route :straight :color :violet}
+         {:from :plan-units :to :plan-recent :route :straight :color :violet}
+         {:from :v1 :to :ab :route :straight :color :blue}
+         {:from :v1 :to :cd :route :straight :color :blue}
+         {:from :v2-right :to :ef :route :straight :color :orange}
+         {:from :v2 :to :v1 :route :straight :color :orange}
+         {:from :v2 :to :v2-right :route :straight :color :orange}
+         {:from :v3-right :to :ef :route :straight :color :green}
+         {:from :v3-right :to :gh :route :straight :color :green}
+         {:from :v3 :to :v1 :route :straight :color :green}
+         {:from :v3 :to :v3-right :route :straight :color :green}]
+ :frames [;; build the plan, from the tables up, without the last section's table behind the code
+          {:revenue-out {:scale 0} :revenue-name {:scale 0}
+           :plan-orders {:scale 0} :plan-products {:scale 0} :plan-sales {:scale 0}
+           :plan-recent {:scale 0} :plan-revenue {:scale 0} :plan-units {:scale 0}}
+          {:plan-orders {:scale 1} :plan-products {:scale 1}}
+          {:plan-sales {:scale 1}}
+          {:plan-recent {:scale 1}}
+          {:plan-revenue {:scale 1}}
+          {:plan-units {:scale 1}}
           {}
-          ;; go back to the first vector
-          {:v2 {:scale 0} :v2-left {:scale 0} :leaf-ax {:scale 0} :v2-call {:scale 0}
-           :v3 {:scale 0} :v3-right {:scale 0} :leaf-gy {:scale 0} :v3-call {:scale 0}}
           {}
-          ;; call assoc, copy the path to the change, and return a new root
-          {:v2-call {:scale 1}}
-          {:leaf-ax {:scale 1}}
-          {:v2-left {:scale 1}}
+          {}
+          ;; swap the code
+          {:plan-orders {:scale 0} :plan-products {:scale 0} :plan-sales {:scale 0}
+           :plan-recent {:scale 0} :plan-revenue {:scale 0} :plan-units {:scale 0}
+           :dataframes {:scale 0}}
+          {:vectors {:scale 1}}
+          ;; build the vectors, from the values up
+          {:ab {:scale 1} :cd {:scale 1}}
+          {:v1 {:scale 1}}
+          {}
+          {:ef {:scale 1}}
+          {:v2-right {:scale 1}}
           {:v2 {:scale 1}}
           {}
-          ;; and again, from the second vector
-          {:v3-call {:scale 1}}
-          {:leaf-gy {:scale 1}}
+          {:gh {:scale 1}}
           {:v3-right {:scale 1}}
-          {:v3 {:scale 1}}]
-          ;; the loop returns to the start, with all three vectors
+          {:v3 {:scale 1}}
+          {}
+          {}
+          {}
+          ;; swap back
+          {:ab {:scale 0} :cd {:scale 0} :v1 {:scale 0} :ef {:scale 0} :v2-right {:scale 0} :v2 {:scale 0}
+           :gh {:scale 0} :v3-right {:scale 0} :v3 {:scale 0}
+           :vectors {:scale 0}}
+          {:dataframes {:scale 1}}]
+ :start :frames
  :transition 0.6
- :pause 0.5}
+ :pause 0.4}
 ```
 
 ## Immutable values
 
-Clojure's collections are persistent. Adding to a map returns a new map and leaves the old one unchanged, so values can be shared freely between threads and functions. This doesn't copy the whole collection. Vectors and all but the smallest maps are stored as trees, and a change copies only the nodes between the root and the value that changed. The new root points to those copies, and to the old nodes for everything else.
+DataFrames are immutable. Every transformation returns a new DataFrame, whose plan is a new root on top of its parent's plan. The parent doesn't change, so any number of DataFrames can be built on it.
 
-DataFrames are immutable too. Every transformation returns a new DataFrame that refers to its parent's plan.
+```python :panel dataframes :at [36.6 2.6 -3.5] :width 13.5
+sales   = orders.join(products, "product")
+recent  = sales.where(F.year("date") == 2026)
+revenue = recent.agg(F.sum("price"))
+units   = recent.groupBy("product").count()
+```
+
+Clojure's collections are persistent, which works the same way. Adding to a vector returns a new vector and leaves the old one unchanged, so values can be shared freely between threads and functions. This doesn't copy the whole collection. A vector is a tree, and a change creates a new root and the few nodes that differ, which point to the old nodes for everything else.^[The trees here have two branches at each node. Clojure's have up to 32, so they stay shallow.]
+
+```clojure :panel vectors :at [36.6 2.6 -3.5] :width 13.5 :scale 0
+(def v1 [:a :b :c :d])
+(def v2 (into v1 [:e :f]))
+(def v3 (into v2 [:g :h]))
+v1 ;; => [:a :b :c :d]
+```
 
 Immutability is also what makes Spark's fault tolerance work. A lost partition is recomputed from its lineage, which is correct only if the transformations are deterministic functions of their input, the kind of function Clojure encourages.
 

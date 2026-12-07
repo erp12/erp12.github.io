@@ -464,7 +464,7 @@ function makePanel({ el, at, width, tilt }, slabColor) {
 }
 
 // Builds `spec` ({meshes, edges, loops}) and `panels` ([{id, el, at, width, tilt,
-// step}], where `el` is in the document at its in-scene size) into `scene`.
+// scale, step}], where `el` is in the document at its in-scene size) into `scene`.
 // `themeEl` supplies the colour tokens.
 export function buildWorld(scene, spec, panels, themeEl) {
   const corners = {}; // id → points the camera frames for it
@@ -505,8 +505,12 @@ export function buildWorld(scene, spec, panels, themeEl) {
   for (const p of panels) {
     const { holder, corners: c } = makePanel(p, slabColor);
     scene.add(holder);
+    byId[p.id] = holder;
     corners[p.id] = c;
-    growers.push({ object: holder, step: p.step, grow: 0, apply: (g) => holder.scale.setScalar(Math.max(g, 0.001)) });
+    const rest = { at: p.at, turn: 0, scale: p.scale, shown: [] };
+    Object.assign(holder.userData, { rest, pose: rest, cornersIn: () => c });
+    growers.push({ object: holder, step: p.step, grow: 0,
+                   apply: (g) => holder.scale.setScalar(Math.max(g * holder.userData.pose.scale, 0.001)) });
   }
   const flows = spec.edges.map((e) => makeFlow(e, byId[e.from], byId[e.to]));
   for (const f of flows) scene.add(f.group);
@@ -564,7 +568,7 @@ export function buildWorld(scene, spec, panels, themeEl) {
     for (const g of growers) {
       const want = g.step <= step ? 1 : 0;
       g.grow = still ? want : g.grow + (want - g.grow) * Math.min(1, dt * 8);
-      g.object.visible = g.grow > 0.01;
+      g.object.visible = g.grow > 0.01 && g.object.userData.pose.scale > 0.01;
       g.apply(g.grow);
     }
     for (const f of flows) {
