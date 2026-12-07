@@ -296,15 +296,15 @@
                (catch Exception e
                  (throw (ex-info (str "Can't read a ```clojure :scene fence in " (post-path) ": " (ex-message e))
                                  {:source (::source node)} e))))]
-    (when-not (and (map? v) (every? #{:meshes :edges :frames :transition :pause :ease} (keys v)))
+    (when-not (and (map? v) (every? #{:meshes :edges :frames :start :transition :pause :ease} (keys v)))
       (throw (ex-info (str "A ```clojure :scene fence in " (post-path) " must hold a map of :meshes, :edges and "
-                           ":frames, with :transition, :pause and :ease to time the frames. "
+                           ":frames, with :start, :transition, :pause and :ease to control the loop. "
                            "Panels are placed with options on their own code fences.")
                       {:source (::source node)})))
     v))
 
 (defn- panels
-  "The panel code blocks among `nodes`, as {:id … :at … :width … :tilt …}.
+  "The panel code blocks among `nodes`, as {:id … :at … :width … :tilt … :scale …}.
   The id and tilt are written as symbols, since a keyword after an option
   would read as a flag."
   [nodes]
@@ -315,7 +315,7 @@
           (throw (ex-info (str "A code fence in " (post-path) " has `" k "` without a value. Write the value "
                                "without a colon, as in `" k " " example "`: `" (:info node) "`")
                           {:info (:info node)})))
-        (cond-> (assoc (select-keys opts [:at :width :step]) :id (keyword (str panel)))
+        (cond-> (assoc (select-keys opts [:at :width :scale :step]) :id (keyword (str panel)))
           tilt (assoc :tilt (keyword (str tilt)))))))
 
 (defn sections

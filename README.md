@@ -116,9 +116,9 @@ A `clojure :scene` fence holds a map of `:meshes` and `:edges`, and can animate 
    :rows [["Lisbon" 545923 "PT"]
           ["Tokyo" 37194000 nil]]}
   ```
-- **Edges** run along the ground in an L shape from `:from` to `:to`, which must be meshes in the same section or an earlier one. `:color` is the colour of the track, and `:lane` shifts an edge sideways to separate parallel ones.
+- **Edges** run along the ground from `:from` to `:to`, which must be meshes in the same section or an earlier one. `:route` is `:elbow` (default), which follows the grid in an L shape, or `:straight`, for trees and other graphs whose edges cross. `:color` is the colour of the track, and `:lane` shifts an edge sideways to separate parallel ones.
 - **Payloads** travel along an edge from `:from` to `:to`. An edge has none unless it sets `:payload` to the mesh that travels, written like any other mesh but without `:id`, `:at` or `:details`. `:size` defaults to `[0.3 0.3 0.3]` and `:color` to the edge's, so `:payload {}` is a small cube. The edge's `:speed` is how far payloads move each second, in grid units (default 0.72). Payloads move on the edges a section adds, and on every edge from the section that adds the last edges onward.
-- **Panels** show a code block inside the scene. Tag the code fence with `:panel` and an id, and place it with options on the same fence: `:at [x y z]` is the panel's centre, `:width` its width (default 6; the height follows the content), and `:tilt` is `facing` (square to the camera, the default), `upright` (standing, turned toward the camera), `upright-left` or `upright-right` (standing along the grid lines, like the left or right side of a box) or `flat`. The camera sees the left sides of boxes most directly, so `upright-left` is the orientation for text, both on panels and on SVG meshes. Write the id and the tilt without a colon, as in `:panel plan :tilt upright-left`, because a keyword after an option reads as a flag of its own.
+- **Panels** show a code block inside the scene. Tag the code fence with `:panel` and an id, and place it with options on the same fence: `:at [x y z]` is the panel's centre, `:width` its width (default 6; the height follows the content), and `:tilt` is `facing` (square to the camera, the default), `upright` (standing, turned toward the camera), `upright-left` or `upright-right` (standing along the grid lines, like the left or right side of a box) or `flat`. `:scale 0` hides a panel until a frame shows it. The camera sees the left sides of boxes most directly, so `upright-left` is the orientation for text, both on panels and on SVG meshes. Write the id and the tilt without a colon, as in `:panel plan :tilt upright-left`, because a keyword after an option reads as a flag of its own.
 
 ### Animation
 
@@ -134,12 +134,13 @@ A `clojure :scene` fence holds a map of `:meshes` and `:edges`, and can animate 
  :pause 0.5}
 ```
 
-- `:frames` is a vector of maps from mesh ids to what changes. The meshes can be from this section or an earlier one.
+- `:frames` is a vector of maps from the ids of meshes and panels to what changes. They can be from this section or an earlier one. Only the `:scale` of a panel can change.
   - `:at [x z]` moves the mesh. It's the mesh's centre, or a region's top left corner. A mesh with edges can't move, because its edges stay in place.
   - `:turn` is how many degrees the mesh is turned anticlockwise, seen from above, from how it's defined. Meshes turn the shorter way round, so a full spin is made of steps under 180 degrees, as in `[{:fan {:turn 120}} {:fan {:turn 240}}]`.
-  - `:scale` multiplies the mesh's size. `0` hides it. A mesh can also be defined with one, so `:scale 0` keeps it hidden until a frame shows it.
+  - `:scale` multiplies the mesh's size. `0` hides it and its edges. A mesh can also be defined with one, so `:scale 0` keeps it hidden until a frame shows it.
   - `:hide` takes parts out of a collection or table, which closes up around them; see below.
 - The loop starts from the scene as it's defined, takes each frame in turn, and then returns to the start. Anything a frame leaves out stays as it was in the frame before.
+- `:start :frames` leaves the scene as it's defined out of the loop, which goes from the last frame back to the first. The scene can then be defined in its finished state, for other sections and for readers who prefer reduced motion, while the loop builds it from nothing.
 - `:transition` is how many seconds it takes to reach each frame, and to return to the start (default 1).
 - `:pause` is how many seconds each frame stays before the next transition (default 0). The loop begins with a pause at the start.
 - `:ease` is `:smooth` (default), which slows down at each frame, or `:linear`, which keeps a constant speed, for continuous movement such as spinning.
