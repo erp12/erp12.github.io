@@ -18,18 +18,19 @@ export const TO_CAMERA = new THREE.Vector3(
 const cssVar = (el, name) => getComputedStyle(el).getPropertyValue(name).trim();
 
 // A pose is where a mesh is, how far it's turned, how big it is and which of its
-// parts show: {at, turn, tip, scale, shown}. `turn` is in degrees anticlockwise
-// from above. `tip` is in degrees forward, from standing to flat on its front at
-// 90. `shown` is for collections (see makeCollection).
+// parts show: {at, raise, turn, tip, scale, shown}. `raise` is how far its base
+// is above the ground. `turn` is in degrees anticlockwise from above. `tip` is in
+// degrees forward, from standing to flat on its front at 90. `shown` is for
+// collections (see makeCollection).
 
-// How a mesh of depth `d` is turned and tipped in a pose, and how far that
-// raises the middle of its base, so that the edge it tips over stays on the
-// ground.
-function stance({ turn, tip, scale }, d) {
+// How a mesh of depth `d` is turned and tipped in a pose, and the height of the
+// middle of its base. Tipping lifts the middle, so that the edge it tips over
+// stays where it is.
+function stance({ raise, turn, tip, scale }, d) {
   const lean = THREE.MathUtils.degToRad(tip);
   return {
     rotation: new THREE.Euler(lean, THREE.MathUtils.degToRad(turn), 0, 'YXZ'),
-    lift: Math.sin(lean) * scale * d / 2,
+    y: raise + Math.sin(lean) * scale * d / 2,
   };
 }
 
@@ -40,7 +41,8 @@ const mix = (a, b, k) => (Array.isArray(a) ? a.map((x, i) => mix(x, b[i], k)) : 
 function between(a, b, k) {
   const turn = 180 - (((a.turn - b.turn) % 360) + 540) % 360; // over -180, up to 180
   return {
-    at: mix(a.at, b.at, k), turn: a.turn + turn * k, tip: mix(a.tip, b.tip, k),
+    at: mix(a.at, b.at, k), raise: mix(a.raise, b.raise, k),
+    turn: a.turn + turn * k, tip: mix(a.tip, b.tip, k),
     scale: mix(a.scale, b.scale, k), shown: mix(a.shown, b.shown, k),
   };
 }
@@ -57,12 +59,13 @@ function poseAt(loop, id, t) {
 }
 
 // The eight corners of a mesh of `size` in a pose, with room above it for a
-// label. `x0` and `z0` are where its back left corner is from its centre.
+// label. Those under the ground, where they're hidden, count as on it. `x0` and `z0` are where its back left corner is from its centre.
 function meshCorners(pose, [w, h, d], [x0, z0]) {
-  const { at, scale } = pose, { rotation, lift } = stance(pose, d);
+  const { at, scale } = pose, { rotation, y: base } = stance(pose, d);
   const out = [];
   for (const x of [x0, x0 + w]) for (const y of [0, h * scale + 0.6]) for (const z of [z0, z0 + d])
-    out.push(new THREE.Vector3(x * scale, y, z * scale).applyEuler(rotation).add(new THREE.Vector3(at[0], lift, at[1])));
+    out.push(new THREE.Vector3(x * scale, y, z * scale).applyEuler(rotation).add(new THREE.Vector3(at[0], base, at[1])));
+  for (const p of out) p.y = Math.max(0, p.y);
   return out;
 }
 
@@ -492,7 +495,7 @@ export function buildWorld(scene, spec, panels, themeEl) {
     byId[m.id] = mesh;
     const region = m.shape === 'region';
     if (!region) meshes.push(mesh);
-    const rest = { at: m.at, turn: 0, tip: 0, scale: 1, shown: m.shown };
+    const rest = { at: m.at, raise: 0, turn: 0, tip: 0, scale: 1, shown: m.shown };
     mesh.userData.rest = mesh.userData.pose = rest;
     // A collection's back left corner stays put, so it grows and shrinks at the
     // front and right.
@@ -501,14 +504,15 @@ export function buildWorld(scene, spec, panels, themeEl) {
     mesh.userData.cornersIn = (pose) => meshCorners(pose, show(pose), corner);
     corners[m.id] = mesh.userData.cornersIn(rest);
     growers.push({ object: mesh, step: m.step, grow: 0, apply(g) {
-      const { at, scale } = mesh.userData.pose, { rotation, lift } = stance(mesh.userData.pose, size[2]);
+      const { at, raise, scale } = mesh.userData.pose, { rotation, y } = stance(mesh.userData.pose, size[2]);
       const s = Math.max(scale, 0.001), grown = s * Math.max(g, 0.001);
-      mesh.position.set(at[0], lift, at[1]);
+      mesh.position.set(at[0], y, at[1]);
       mesh.rotation.copy(rotation);
       if (region) mesh.scale.set(grown, s, grown); // flat, so it spreads out from its centre
       else mesh.scale.set(s, grown, s);
       if (looped.has(m.id)) show(mesh.userData.pose);
-      for (const el of mesh.userData.labels) el.classList.toggle('is-on', g > 0.9 && scale > 0.5);
+      const labelled = g > 0.9 && scale > 0.5 && raise >= -size[1] / 2; // not when mostly underground
+      for (const el of mesh.userData.labels) el.classList.toggle('is-on', labelled);
     } });
   }
   const slabColor = cssVar(themeEl, '--code-bg');

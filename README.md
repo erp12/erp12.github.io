@@ -146,6 +146,7 @@ A `clojure :scene` fence holds a map of `:meshes` and `:edges`, and can animate 
 
 - `:frames` is a vector of maps from mesh ids to what changes. The meshes can be from this section or an earlier one.
   - `:at [x z]` moves the mesh. It's the mesh's centre, or a region's top left corner. A mesh with edges can't move, because its edges stay in place.
+  - `:raise` is how far the mesh is above the ground. A negative number sinks it into the ground, which hides the part below, and the label once half the mesh is under. A mesh with edges can't be raised.
   - `:turn` is how many degrees the mesh is turned anticlockwise, seen from above, from how it's defined. Meshes turn the shorter way round, so a full spin is made of steps under 180 degrees, as in `[{:fan {:turn 120}} {:fan {:turn 240}}]`.
   - `:tip` is how many degrees the mesh has fallen forward, from `0` for standing to `90` for flat on its front.
   - `:scale` multiplies the mesh's size. `0` hides it.

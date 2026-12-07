@@ -213,6 +213,7 @@
   "What a frame can change about a mesh: a check for each value, and what it
   should be."
   {:at    [point? "[x z]"]
+   :raise [number? "a height above the ground, or a negative number for below it"]
    :turn  [number? "a number of degrees"]
    :tip   [#(and (number? %) (<= 0 % 90)) "a number of degrees from 0 to 90"]
    :scale [#(and (number? %) (not (neg? %))) "a number that isn't negative"]
@@ -221,8 +222,8 @@
 (defn- resolve-loop
   "Checks the :frames of a scene fence and turns them into
   {:transition :pause :ease :poses {id [pose …]}}. Each mesh they patch has a pose for the
-  scene as written and one for each frame, with all of :at, :turn, :tip,
-  :scale and :shown. `meshes` and `edges` are those defined so far, with the meshes resolved."
+  scene as written and one for each frame, with all of :at, :raise, :turn,
+  :tip, :scale and :shown. `meshes` and `edges` are those defined so far, with the meshes resolved."
   [{:keys [path]} meshes edges {:keys [frames transition pause ease] :or {transition 1 pause 0 ease :smooth}}]
   (let [fail!   #(throw (ex-info (str path ": " %) {:frames frames}))
         by-id   (into {} (map (juxt :id identity)) meshes)
@@ -248,14 +249,14 @@
         (cond (nil? valid?)    (fail! (str "a frame changes " k " of " id ", but frames only change "
                                            (str/join ", " (sort (keys patch-keys)))))
               (not (valid? v)) (fail! (str "a frame gives " id " " k " " (pr-str v) ", but " k " is " expected))))
-      (when-let [k (and (joined? id) (some #{:at :hide} (keys patch)))]
+      (when-let [k (and (joined? id) (some #{:at :raise :hide} (keys patch)))]
         (fail! (str "a frame changes " k " of " id ", but it has edges, which would stay in place"))))
     {:transition transition
      :pause pause
      :ease  ease
      :poses (into {} (for [id (distinct (mapcat keys frames))]
                        [id (vec (reductions merge
-                                            (merge {:turn 0 :tip 0 :scale 1} (select-keys (by-id id) [:at :shown]))
+                                            (merge {:raise 0 :turn 0 :tip 0 :scale 1} (select-keys (by-id id) [:at :shown]))
                                             (map #(change id (id %)) frames)))]))}))
 
 (defn world
