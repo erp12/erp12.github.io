@@ -275,13 +275,74 @@ Did you mean one of the following? [`price`, `product`, `category`].
 ```
 
 ```clojure :shot
-{:focus [:clj-pipeline :spark-chain] :text :right}
+{:focus [:products-in :orders-in :join :filter :project :aggregate :revenue-out] :text :left}
 ```
 
 ```clojure :scene
-{:meshes [{:id :clj-pipeline :label "Transducers" :at [39 -22.6] :size [2.4 0.9 2] :color :blue}
-          {:id :spark-chain :label "Whole-stage codegen" :at [39 -17.4] :size [2.4 0.9 2] :color :orange}]
- :edges [{:from :clj-pipeline :to :spark-chain :color :violet}]}
+{:meshes [;; the stages, assembled
+          {:id :join :sign "join" :sign-side :top :studs 6 :at [39 -22.7] :size [6.4 1 1.8] :color :slate
+           :details "Gives each order the price of its product.\n\nIn Clojure, `(set/join products orders)`. It returns a set, so identical orders are merged. Spark keeps them all.\n\nIn Spark, `orders.join(products, \"product\")`."}
+          {:id :filter :sign "filter" :sign-side :top :studs 6 :at [39 -20.9] :size [6.4 1 1.8] :color :green
+           :details "Keeps the orders from 2026.\n\nIn Clojure, `(filter #(= 2026 (year (:date %))))`.\n\nIn Spark, `.where(F.year(\"date\") == 2026)`."}
+          {:id :project :sign "project" :sign-side :top :studs 6 :at [39 -19.1] :size [6.4 1 1.8] :color :orange
+           :details "Keeps only the quarter and the price.\n\nIn Clojure, `(map (fn [{:keys [date price]}] {:quarter (quarter date) :price price}))`.\n\nIn Spark, `.select(F.quarter(\"date\").alias(\"quarter\"), \"price\")`."}
+          {:id :aggregate :sign "aggregate" :sign-side :top :studs 6 :at [39 -17.3] :size [6.4 1 1.8] :color :violet
+           :details "Adds up the prices in each quarter.\n\nIn Clojure, `(group-by :quarter)`, then a `map` that adds up each group's prices with `(reduce + (map :price rows))`.\n\nIn Spark, `.groupBy(\"quarter\").agg(F.sum(\"price\").alias(\"revenue\"))`."}
+          ;; what goes into the first and comes out of the last
+          {:id :products-in :shape :table :at [36.59 -26.95] :color :blue
+           :columns ["product" "price"]
+           :rows [["Zapper" 59.99]
+                  ["Beeper" 44.99]
+                  ["Winder" 9.99]]}
+          {:id :orders-in :shape :table :at [40.78 -27.87] :color :blue
+           :columns ["product" "date"]
+           :rows [["Beeper" "2025-12-30"]
+                  ["Beeper" "2026-02-14"]
+                  ["Zapper" "2026-05-03"]
+                  ["Winder" "2026-05-21"]
+                  ["Zapper" "2026-08-09"]]}
+          {:id :revenue-out :shape :table :at [39 -12] :color :blue
+           :columns ["quarter" "revenue"]
+           :rows [[1 44.99]
+                  [2 69.98]
+                  [3 59.99]]}
+          ;; The tables' labels, on specks of their own. Labels are drawn over
+          ;; everything, so they would show while the tables are in the pipeline.
+          {:id :products-name :label "products" :at [36.59 -28.8] :size [0.01 0.01 0.01] :color :blue}
+          {:id :orders-name :label "orders" :at [40.78 -30.64] :size [0.01 0.01 0.01] :color :blue}
+          {:id :revenue-name :label "quarterly revenue" :at [39 -13.85] :size [0.01 0.01 0.01] :color :blue}]
+ :frames [{}
+          {}
+          ;; take it apart
+          {:products-in {:scale 0} :orders-in {:scale 0} :revenue-out {:scale 0}
+           :products-name {:scale 0} :orders-name {:scale 0} :revenue-name {:scale 0}}
+          {:join {:at [38.4 -25] :turn 12} :filter {:at [39.7 -19.6] :turn -13}
+           :project {:at [38.2 -15.2] :turn 10} :aggregate {:at [39.5 -10.8] :turn -11}
+           :revenue-out {:at [39 -20]}}
+          {}
+          ;; line up each stage and snap it onto the one before
+          {:join {:at [39 -22.7] :turn 0}}
+          {:filter {:at [39 -19.8] :turn 0}}
+          {:filter {:at [39 -20.9]}}
+          {:project {:at [39 -18] :turn 0}}
+          {:project {:at [39 -19.1]}}
+          {:aggregate {:at [39 -16.2] :turn 0}}
+          {:aggregate {:at [39 -17.3]}}
+          ;; put the inputs in
+          {:products-in {:scale 1} :orders-in {:scale 1} :products-name {:scale 1} :orders-name {:scale 1}}
+          {}
+          {:products-in {:at [37.16 -25.4] :scale 0.82} :orders-in {:at [40.33 -26.17] :scale 0.82}
+           :products-name {:scale 0} :orders-name {:scale 0}}
+          {:products-in {:at [37.16 -20]} :orders-in {:at [40.33 -20]}}
+          {:products-in {:scale 0} :orders-in {:scale 0} :revenue-out {:scale 1}}
+          {:products-in {:at [36.59 -26.95]} :orders-in {:at [40.78 -27.87]}}
+          ;; take the output out
+          {:revenue-out {:at [39 -12]}}
+          {:revenue-name {:scale 1}}
+          {}]
+          ;; the loop returns to the start: the inputs are shown again next to their output
+ :transition 0.6
+ :pause 0.25}
 ```
 
 ## Declarative pipelines
@@ -290,26 +351,46 @@ Clojure code that processes data reads as a pipeline: `->` and `->>` pass a valu
 
 A chain of DataFrame methods is the same kind of description. Building it runs nothing. When an action asks for results, Catalyst optimizes the whole chain, and whole-stage code generation compiles neighbouring operators into one generated function that loops over the rows once. That's the fusion transducers perform, applied to a query plan.
 
-```clojure :tab "Clojure"
-(def xf
-  (comp (filter #(> (:price %) 40))
-        (map #(select-keys % [:product :category]))))
+```python :tab "Spark"
+from pyspark.sql import functions as F
 
-(into [] xf products)  ; over a collection
-(async/chan 64 xf)     ; over a core.async channel
+revenue = (
+    orders
+    .join(products, "product")
+    .where(F.year("date") == 2026)
+    .select(F.quarter("date").alias("quarter"), "price")
+    .groupBy("quarter")
+    .agg(F.sum("price").alias("revenue"))
+)
+
+revenue.collect()
+revenue.explain()  # *(2) marks operators compiled together
 ```
 
-```scala :tab "Spark"
-products
-  .where($"price" > 40)
-  .select("product", "category")
-  .explain()
+```output
+== Physical Plan ==
+...
+*(2) HashAggregate(keys=[quarter], functions=[partial_sum(price)])
++- *(2) Project [quarter(date) AS quarter, price]
+   +- *(2) BroadcastHashJoin [product], [product], Inner
+      :- *(2) Filter (year(date) = 2026)
+      :  +- *(2) ColumnarToRow
+      :     +- FileScan parquet [product, date]
+      +- BroadcastExchange
+         +- *(1) ColumnarToRow
+            +- FileScan parquet [product, price]
+```
 
-// *(1) Project [product, category]
-// +- *(1) Filter (price > 40)
-//    +- *(1) ColumnarToRow
-//       +- FileScan parquet [product, category, price]
-// The *(1) marks operators compiled into one generated function.
+```clojure :tab "Clojure"
+(->> orders
+     (set/join products)
+     (filter #(= 2026 (year (:date %))))
+     (map (fn [{:keys [date price]}]
+            {:quarter (quarter date) :price price}))
+     (group-by :quarter)
+     (map (fn [[quarter rows]]
+            {:quarter quarter
+             :revenue (reduce + (map :price rows))})))
 ```
 
 ```clojure :shot
