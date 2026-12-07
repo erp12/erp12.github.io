@@ -19,26 +19,27 @@ Clojure and Apache Spark both run on the JVM, but sharing a runtime isn't why th
 
 ```clojure :scene
 {:meshes [{:id :spark-data :label "Spark DataFrame" :shape :table :at [19 -17] :color :orange
-           :columns ["name" "population" "country" "megacity"]
-           :rows [["Tokyo" 37194000 nil true]
-                  ["Delhi" 32941000 nil true]
-                  ["Lisbon" 545923 "PT" false]]
-           :hide ["megacity"]}
+           :columns ["product" "category" "price" "discount"]
+           :rows [["Zapper" "Gadget" 59.99 10]
+                  ["Beeper" "Gizmo" 44.99 5]
+                  ["Winder" "Widget" 9.99 nil]]
+           :hide ["discount"]}
           {:id :clj-data :label "Clojure vector of maps" :shape :seq :at [19 -23] :color :green
            :entries [{:shape :map :color :blue
-                      :entries [[:name "Tokyo"]
-                                [:population 37194000]
-                                [:megacity true]]}
+                      :entries [[:product "Zapper"]
+                                [:category "Gadget"]
+                                [:price 59.99]
+                                [:discount 10]]}
                      {:shape :map :color :blue
-                      :entries [[:name "Delhi"]
-                                [:population 32941000]
-                                [:megacity true]]}
+                      :entries [[:product "Beeper"]
+                                [:category "Gizmo"]
+                                [:price 44.99]
+                                [:discount 5]]}
                      {:shape :map :color :blue
-                      :entries [[:name "Lisbon"]
-                                [:population 545923]
-                                [:country "PT"]
-                                [:megacity false]]}]
-           :hide [:megacity]}]}
+                      :entries [[:product "Winder"]
+                                [:category "Widget"]
+                                [:price 9.99]]}]
+           :hide [:discount]}]}
 ```
 
 ```clojure :shot
@@ -51,7 +52,7 @@ Clojure and Apache Spark both run on the JVM, but sharing a runtime isn't why th
           ;; filter on it
           {:clj-data {:hide [2]} :spark-data {:hide [2]}}
           ;; drop it
-          {:clj-data {:hide [2 :megacity]} :spark-data {:hide [2 "megacity"]}}]
+          {:clj-data {:hide [2 :discount]} :spark-data {:hide [2 "discount"]}}]
           ;; the loop returns to the start: concat the row that was filtered out
  :transition 1.2
  :pause 2}
@@ -59,27 +60,29 @@ Clojure and Apache Spark both run on the JVM, but sharing a runtime isn't why th
 
 ## Open data built from generic types
 
-Clojure programs model information with a few generic collections (maps, vectors and sets) holding strings, numbers, keywords and other plain values. A city is a map, not an instance of a `City` class, so every function that works on maps works on cities. Rich Hickey directly credited databases for getting this design choice right.
+The examples in this post use a shop's data. A product has a price and a category, which is Gadget, Gizmo or Widget. A purchase has a customer's name, a product and a date.
+
+Clojure programs model information with a few generic collections (maps, vectors and sets) holding strings, numbers, keywords and other plain values. A product is a map, not an instance of a `Product` class, so every function that works on maps works on products. Rich Hickey directly credited databases for getting this design choice right.
 
 Since the transition to a DataFrame first model, Spark models data as rows of generic column types: numbers, strings, timestamps, and structs, arrays and maps nested to any depth. Because Spark can see inside the data, it can read only the columns a query uses, push filters into the file reader, and store rows in a compact binary format instead of as objects.
 
 ```clojure :tab "Clojure"
-{:name       "Lisbon"
- :country    "PT"
- :population 545923
- :districts  [{:name "Belém" :area-km2 10.4}
-              {:name "Alvalade" :area-km2 5.3}]}
+{:product   "Zapper"
+ :category  "Gadget"
+ :price     59.99
+ :purchases [{:customer "Ada" :date #inst "2026-11-27"}
+             {:customer "Grace" :date #inst "2026-11-30"}]}
 ```
 
 ```text :tab "Spark"
 root
- |-- name: string
- |-- country: string
- |-- population: long
- |-- districts: array
+ |-- product: string
+ |-- category: string
+ |-- price: double
+ |-- purchases: array
  |    |-- element: struct
- |    |    |-- name: string
- |    |    |-- area_km2: double
+ |    |    |-- customer: string
+ |    |    |-- date: timestamp
 ```
 
 #### This is powerful
@@ -115,7 +118,7 @@ One of Clojure core design philosopies is to allow make it easier to build "situ
                    [:blue nil :blue]
                    [:blue nil :blue]
                    [:blue nil :blue]]
-           :details "`(set/project rows [:city :country])` in Clojure, `rows.select(\"city\", \"country\")` in Spark. Clojure returns a set, so rows that become equal are merged. Spark keeps them all."}
+           :details "`(set/project rows [:customer :category])` in Clojure, `rows.select(\"customer\", \"category\")` in Spark. Clojure returns a set, so rows that become equal are merged. Spark keeps them all."}
           {:id :spark-select :label "select" :at [-2.6 3] :size [0.9 0.3 0.6] :color :orange}
           {:id :clj-join :label "set/join" :at [0.2 -3.5] :size [0.9 0.3 0.6] :color :green}
           {:id :match-rows :label "Match on a key" :shape :grid :at [0.2 0] :size [2.5 0.3 2]
@@ -123,7 +126,7 @@ One of Clojure core design philosopies is to allow make it easier to build "situ
                    [:blue :blue :violet :sand :sand]
                    [:blue :blue :violet :sand :sand]
                    [:blue :blue :violet :sand :sand]]
-           :details "`(set/join cities countries)` in Clojure, `cities.join(countries, \"country_code\")` in Spark. Clojure matches on the keys both sides have unless you name them. The violet column is the key."}
+           :details "`(set/join purchases products)` in Clojure, `purchases.join(products, \"product\")` in Spark. Clojure matches on the keys both sides have unless you name them. The violet column is the key."}
           {:id :spark-join :label "join" :at [0.2 3] :size [0.9 0.3 0.6] :color :orange}
           {:id :clj-concat :label "concat" :at [3 -3.5] :size [0.9 0.3 0.6] :color :green}
           {:id :stack-rows :label "Stack rows" :shape :grid :at [3 0] :size [1.5 0.3 2]
@@ -152,90 +155,91 @@ Spark SQL is a library of the same kind. A DataFrame has relational operators (`
 ```clojure :tab "Clojure"
 (require '[clojure.set :as set])
 
-(def cities    #{{:city "Lisbon" :country-code "PT"}
-                 {:city "Porto"  :country-code "PT"}})
-(def countries #{{:country-code "PT" :country "Portugal"}})
+(def purchases #{{:customer "Ada"   :product "Zapper"}
+                 {:customer "Grace" :product "Zapper"}})
+(def products  #{{:product "Zapper" :category "Gadget"}})
 
-(set/project (set/join cities countries) [:city :country])
-;; => #{{:city "Lisbon" :country "Portugal"}
-;;      {:city "Porto"  :country "Portugal"}}
+(set/project (set/join purchases products) [:customer :category])
+;; => #{{:customer "Ada"   :category "Gadget"}
+;;      {:customer "Grace" :category "Gadget"}}
 ```
 
 ```scala :tab "Spark"
-cities
-  .join(countries, "country_code")
-  .select("city", "country")
+purchases
+  .join(products, "product")
+  .select("customer", "category")
 ```
 
 ```clojure :shot
-{:focus [:function :city-pop :city-density] :text :left :zoom 0.85}
+{:focus [:function :products-product :products-label] :text :left :zoom 0.85}
 ```
 
 ```clojure :scene
 {:meshes [;; a function with a slot for each column it needs, and a sign over it that shows whether it's filled
-          {:id :function :label "density" :sign "λ" :sign-side :top :at [19 -1.5] :size [5 1.3 3] :color :violet
-           :details "In Clojure, `(defn density [{:keys [pop area]}] (/ pop area))`.\n\nIn Spark, `def density(df: DataFrame) = df.select(($\"pop\" / $\"area\").as(\"density\"))`."}
-          {:id :pop-slot :at [17.9 0.06] :size [1.95 0.24 0.12] :color "#1d1830"}
-          {:id :area-slot :at [20.1 0.06] :size [1.95 0.24 0.12] :color "#1d1830"}
-          {:id :pop-sign :sign "pop" :at [17.9 0.02] :size [1.95 1.1 0.04] :color "#4d3f78"}
-          {:id :area-sign :sign "area" :at [20.1 0.02] :size [1.95 1.1 0.04] :color "#4d3f78"}
-          {:id :pop-filled :sign "pop" :at [17.9 0.04] :size [1.95 1.1 0.04] :color :green}
-          {:id :area-filled :sign "area" :at [20.1 0.04] :size [1.95 1.1 0.04] :color :green}
-          {:id :pop-missing :sign "pop" :at [17.9 0.04] :size [1.95 1.1 0.04] :color :red :scale 0}
+          {:id :function :label "label" :sign "λ" :sign-side :top :at [19 -1.5] :size [5 1.3 3] :color :violet
+           :details "In Clojure, `(defn label [{:keys [product price]}] (str product \" $\" price))`.\n\nIn Spark, `def label(df: DataFrame) = df.select(concat($\"product\", lit(\" $\"), $\"price\").as(\"label\"))`."}
+          {:id :product-slot :at [17.9 0.06] :size [1.95 0.24 0.12] :color "#1d1830"}
+          {:id :price-slot :at [20.1 0.06] :size [1.95 0.24 0.12] :color "#1d1830"}
+          {:id :product-sign :sign "product" :at [17.9 0.02] :size [1.95 1.1 0.04] :color "#4d3f78"}
+          {:id :price-sign :sign "price" :at [20.1 0.02] :size [1.95 1.1 0.04] :color "#4d3f78"}
+          {:id :product-filled :sign "product" :at [17.9 0.04] :size [1.95 1.1 0.04] :color :green}
+          {:id :price-filled :sign "price" :at [20.1 0.04] :size [1.95 1.1 0.04] :color :green}
+          {:id :price-missing :sign "price" :at [20.1 0.04] :size [1.95 1.1 0.04] :color :red :scale 0}
           ;; relations on a belt that runs past it
           {:id :belt :shape :region :at [8 2.7] :size [22 3.4] :color :slate}
-          {:id :cities :shape :table :at [19 4.4] :color :blue
-           :columns ["city" "pop" "area"]
-           :rows [["Lisbon" 545923 100]
-                  ["Porto" 231962 41]]}
-          {:id :lakes :shape :table :at [12.4 4.4] :color :blue
-           :columns ["lake" "area" "depth"]
-           :rows [["Geneva" 580 310]
-                  ["Garda" 370 346]]}
-          {:id :countries :shape :table :at [25.6 4.4] :color :blue
-           :columns ["pop" "country" "area"]
-           :rows [[10600000 "Portugal" 92000]
-                  [48600000 "Spain" 506000]]}
+          {:id :products :shape :table :at [19 4.4] :color :blue
+           :columns ["product" "category" "price"]
+           :rows [["Zapper" "Gadget" 59.99]
+                  ["Beeper" "Gizmo" 44.99]]}
+          {:id :purchases :shape :table :at [12.4 4.4] :color :blue
+           :columns ["customer" "product" "date"]
+           :rows [["Ada" "Beeper" "2026-11-27"]
+                  ["Grace" "Winder" "2026-11-30"]]}
+          ;; the same purchases, joined with the products' prices
+          {:id :priced :shape :table :at [25.6 4.4] :color :blue
+           :columns ["customer" "product" "price"]
+           :rows [["Ada" "Beeper" 44.99]
+                  ["Grace" "Winder" 9.99]]}
           ;; the columns that go into the slots
-          {:id :city-pop :shape :table :at [17.9 -1.5] :color :green :columns ["pop"] :rows [[545923] [231962]]}
-          {:id :city-area :shape :table :at [20.1 -1.5] :color :green :columns ["area"] :rows [[100] [41]]}
-          {:id :lake-area :shape :table :at [19.27 4.4] :color :green :columns ["area"] :rows [[580] [370]] :scale 0}
-          {:id :country-pop :shape :table :at [17.2 4.4] :color :green :columns ["pop"] :rows [[10600000] [48600000]] :scale 0}
-          {:id :country-area :shape :table :at [20.98 4.4] :color :green :columns ["area"] :rows [[92000] [506000]] :scale 0}
+          {:id :products-product :shape :table :at [17.9 -1.5] :color :green :columns ["product"] :rows [["Zapper"] ["Beeper"]]}
+          {:id :products-price :shape :table :at [20.1 -1.5] :color :green :columns ["price"] :rows [[59.99] [44.99]]}
+          {:id :purchases-product :shape :table :at [18.64 4.4] :color :green :columns ["product"] :rows [["Beeper"] ["Winder"]] :scale 0}
+          {:id :priced-product :shape :table :at [19.27 4.4] :color :green :columns ["product"] :rows [["Beeper"] ["Winder"]] :scale 0}
+          {:id :priced-price :shape :table :at [20.8 4.4] :color :green :columns ["price"] :rows [[44.99] [9.99]] :scale 0}
           ;; and what comes out of the back
-          {:id :city-density :shape :table :at [20.2 -6.4] :color :violet :columns ["density"] :rows [[5459] [5658]]}
-          {:id :country-density :shape :table :at [20.2 -1.5] :color :violet :columns ["density"] :rows [[115] [96]]}]
+          {:id :products-label :shape :table :at [19.9 -7.4] :color :violet :columns ["label"] :rows [["Zapper $59.99"] ["Beeper $44.99"]]}
+          {:id :priced-label :shape :table :at [19.9 -1.5] :color :violet :columns ["label"] :rows [["Beeper $44.99"] ["Winder $9.99"]]}]
  :frames [{}
-          ;; lakes have an area but no pop, so nothing comes out
-          {:cities {:at [25.6 4.4]} :lakes {:at [19 4.4]} :countries {:at [29 4.4] :scale 0}
-           :pop-filled {:scale 0} :area-filled {:scale 0}
-           :city-pop {:scale 0} :city-area {:scale 0} :city-density {:scale 0}}
-          {:lake-area {:scale 1} :countries {:at [12.4 4.4]}
-           :city-pop {:at [19.36 4.4]} :city-area {:at [20.62 4.4]} :city-density {:at [20.2 -1.5]}}
-          {:lake-area {:at [20.1 1.5]} :countries {:scale 1} :city-density {:scale 1}}
-          {:lake-area {:at [20.1 -1.5]}}
-          {:area-filled {:scale 1} :pop-missing {:scale 1}}
+          ;; purchases have a product but no price, so nothing comes out
+          {:products {:at [25.6 4.4]} :purchases {:at [19 4.4]} :priced {:at [29 4.4] :scale 0}
+           :product-filled {:scale 0} :price-filled {:scale 0}
+           :products-product {:scale 0} :products-price {:scale 0} :products-label {:scale 0}}
+          {:purchases-product {:scale 1} :priced {:at [12.4 4.4]}
+           :products-product {:at [17.47 4.4]} :products-price {:at [20.8 4.4]} :products-label {:at [19.9 -1.5]}}
+          {:purchases-product {:at [17.9 1.5]} :priced {:scale 1} :products-label {:scale 1}}
+          {:purchases-product {:at [17.9 -1.5]}}
+          {:product-filled {:scale 1} :price-missing {:scale 1}}
           {}
-          {:lake-area {:at [20.1 1.5]} :area-filled {:scale 0}}
-          {:lake-area {:at [19.27 4.4]}}
-          ;; countries have both
-          {:lakes {:at [25.6 4.4]} :countries {:at [19 4.4]} :cities {:at [29 4.4] :scale 0}
-           :pop-missing {:scale 0} :lake-area {:at [25.87 4.4] :scale 0}}
-          {:country-pop {:scale 1} :country-area {:scale 1} :cities {:at [12.4 4.4]} :lake-area {:at [19.27 4.4]}}
-          {:country-pop {:at [17.9 1.5]} :country-area {:at [20.1 1.5]} :cities {:scale 1}}
-          {:country-pop {:at [17.9 -1.5]} :country-area {:at [20.1 -1.5]}}
-          {:pop-filled {:scale 1} :area-filled {:scale 1}}
-          {:country-density {:at [20.2 -6.4]}}
+          {:purchases-product {:at [17.9 1.5]} :product-filled {:scale 0}}
+          {:purchases-product {:at [18.64 4.4]}}
+          ;; purchases with prices have both
+          {:purchases {:at [25.6 4.4]} :priced {:at [19 4.4]} :products {:at [29 4.4] :scale 0}
+           :price-missing {:scale 0} :purchases-product {:at [25.24 4.4] :scale 0}}
+          {:priced-product {:scale 1} :priced-price {:scale 1} :products {:at [12.4 4.4]} :purchases-product {:at [18.64 4.4]}}
+          {:priced-product {:at [17.9 1.5]} :priced-price {:at [20.1 1.5]} :products {:scale 1}}
+          {:priced-product {:at [17.9 -1.5]} :priced-price {:at [20.1 -1.5]}}
+          {:product-filled {:scale 1} :price-filled {:scale 1}}
+          {:priced-label {:at [19.9 -7.4]}}
           {}
-          ;; and so do cities
-          {:countries {:at [25.6 4.4]} :cities {:at [19 4.4]} :lakes {:at [29 4.4] :scale 0}
-           :pop-filled {:scale 0} :area-filled {:scale 0}
-           :country-pop {:scale 0} :country-area {:scale 0} :country-density {:scale 0}}
-          {:city-pop {:scale 1} :city-area {:scale 1} :lakes {:at [12.4 4.4]}
-           :country-pop {:at [17.2 4.4]} :country-area {:at [20.98 4.4]} :country-density {:at [20.2 -1.5]}}
-          {:city-pop {:at [17.9 1.5]} :city-area {:at [20.1 1.5]} :lakes {:scale 1} :country-density {:scale 1}}
-          {:city-pop {:at [17.9 -1.5]} :city-area {:at [20.1 -1.5]}}
-          {:pop-filled {:scale 1} :area-filled {:scale 1}}]
+          ;; and so do products
+          {:priced {:at [25.6 4.4]} :products {:at [19 4.4]} :purchases {:at [29 4.4] :scale 0}
+           :product-filled {:scale 0} :price-filled {:scale 0}
+           :priced-product {:scale 0} :priced-price {:scale 0} :priced-label {:scale 0}}
+          {:products-product {:scale 1} :products-price {:scale 1} :purchases {:at [12.4 4.4]}
+           :priced-product {:at [19.27 4.4]} :priced-price {:at [20.8 4.4]} :priced-label {:at [19.9 -1.5]}}
+          {:products-product {:at [17.9 1.5]} :products-price {:at [20.1 1.5]} :purchases {:scale 1} :priced-label {:scale 1}}
+          {:products-product {:at [17.9 -1.5]} :products-price {:at [20.1 -1.5]}}
+          {:product-filled {:scale 1} :price-filled {:scale 1}}]
  :transition 0.5
  :pause 0.2}
 ```
@@ -244,25 +248,30 @@ cities
 
 A Clojure function states what it needs from its argument by destructuring the keys it uses, and ignores everything else. spec and Malli describe data the same way, by the keys it has and predicates on their values. Malli's map schemas accept extra keys unless they're declared closed.
 
-Spark checks queries the same way. A DataFrame's schema is structural: a list of named, typed fields, not a class. When Spark analyzes a query, it resolves every column the query mentions against the schema of its inputs and reports a missing column or a type mismatch before any task runs. A query that uses only `name` and `population` works on any input with those columns, whatever else it holds.
+Spark checks queries the same way. A DataFrame's schema is structural: a list of named, typed fields, not a class. When Spark analyzes a query, it resolves every column the query mentions against the schema of its inputs and reports a missing column or a type mismatch before any task runs. A query that uses only `product` and `price` works on any input with those columns, whatever else it holds.
 
 ```clojure :tab "Clojure"
 (require '[malli.core :as m])
 
-(def City [:map [:name :string] [:population :int]])
+(def Product
+  [:map
+   [:product :string]
+   [:category [:enum "Gadget" "Gizmo" "Widget"]]
+   [:price :double]])
 
-(m/validate City {:name "Lisbon" :population 545923 :country "PT"})
+(m/validate Product {:product "Zapper" :category "Gadget"
+                     :price 59.99 :discount 10})
 ;; => true
 
-(defn big? [{:keys [population]}]
-  (> population 1000000))
+(defn premium? [{:keys [price]}]
+  (> price 40))
 ```
 
 ```text :tab "Spark"
-scala> cities.where($"populaton" > 1000000)
+scala> products.where($"pirce" > 40)
 org.apache.spark.sql.AnalysisException: [UNRESOLVED_COLUMN.WITH_SUGGESTION]
-A column or function parameter with name `populaton` cannot be resolved.
-Did you mean one of the following? [`population`, `name`, `country`].
+A column or function parameter with name `pirce` cannot be resolved.
+Did you mean one of the following? [`price`, `product`, `category`].
 ```
 
 ```clojure :shot
@@ -283,23 +292,23 @@ A chain of DataFrame methods is the same kind of description. Building it runs n
 
 ```clojure :tab "Clojure"
 (def xf
-  (comp (filter #(> (:population %) 1000000))
-        (map #(select-keys % [:name :country]))))
+  (comp (filter #(> (:price %) 40))
+        (map #(select-keys % [:product :category]))))
 
-(into [] xf cities)    ; over a collection
+(into [] xf products)  ; over a collection
 (async/chan 64 xf)     ; over a core.async channel
 ```
 
 ```scala :tab "Spark"
-cities
-  .where($"population" > 1000000)
-  .select("name", "country")
+products
+  .where($"price" > 40)
+  .select("product", "category")
   .explain()
 
-// *(1) Project [name, country]
-// +- *(1) Filter (population > 1000000)
+// *(1) Project [product, category]
+// +- *(1) Filter (price > 40)
 //    +- *(1) ColumnarToRow
-//       +- FileScan parquet [name, country, population]
+//       +- FileScan parquet [product, category, price]
 // The *(1) marks operators compiled into one generated function.
 ```
 
@@ -388,13 +397,13 @@ Spark softens some of this. It has a Java API for RDDs (`JavaSparkContext`, `Jav
 (import '(org.apache.spark.sql Column functions))
 
 (-> df
-    (.groupBy "country" (into-array String []))
-    (.agg (.as (functions/count "*") "cities")
+    (.groupBy "category" (into-array String []))
+    (.agg (.as (functions/count "*") "products")
           (into-array Column [])))
 ```
 
 ```scala :tab "Scala"
-df.groupBy("country").agg(count("*").as("cities"))
+df.groupBy("category").agg(count("*").as("products"))
 ```
 
 ```clojure :shot
