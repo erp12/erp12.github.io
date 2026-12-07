@@ -492,7 +492,7 @@ export function buildWorld(scene, spec, panels, themeEl) {
 
   scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8070, 2.2));
   const sun = new THREE.DirectionalLight(0xffffff, 2.2);
-  sun.position.set(-6, 14, 9).add(center);
+  sun.position.set(-6, 14, 9).setLength(100).add(center); // far enough back that no mesh is behind it
   sun.target.position.copy(center);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
