@@ -388,8 +388,10 @@ function tint(mesh, on) {
   });
 }
 
-// An edge: an L-shaped track on the ground from one mesh to another, with
-// copies of its payload, if it has one, travelling along it.
+const TRACK_OPACITY = 0.55;
+
+// An edge: a track on the ground from one mesh to another, straight or in an L
+// shape, with copies of its payload, if it has one, travelling along it.
 function makeFlow(e, fromMesh, toMesh) {
   const from = fromMesh.position, to = toMesh.position;
   // Tracks run to the middle of a mesh, which hides the end, but stop at the
@@ -399,17 +401,19 @@ function makeFlow(e, fromMesh, toMesh) {
   let startX = from.x + dir * side(fromMesh), endX = to.x - dir * side(toMesh);
   if (dir * (endX - startX) <= 0) [startX, endX] = [from.x, to.x]; // no room between their sides
   const y = 0.04, midX = (startX + endX) / 2;
-  const pts = [[startX, from.z], [midX, from.z], [midX, to.z], [endX, to.z]]
+  const bends = e.route === 'straight' ? [] : [[midX, from.z], [midX, to.z]];
+  const pts = [[startX, from.z], ...bends, [endX, to.z]]
     .map(([x, z]) => new THREE.Vector3(x, y, z + e.lane));
   const path = new THREE.CurvePath();
   for (let i = 0; i < pts.length - 1; i++)
     if (!pts[i].equals(pts[i + 1])) path.add(new THREE.LineCurve3(pts[i], pts[i + 1]));
   const group = new THREE.Group();
-  const trackMat = new THREE.MeshLambertMaterial({ color: e.color, transparent: true, opacity: 0.55 });
+  const trackMat = new THREE.MeshLambertMaterial({ color: e.color, transparent: true, opacity: TRACK_OPACITY, depthWrite: false });
   for (const c of path.curves) {
     const track = new THREE.Mesh(new THREE.BoxGeometry(c.v1.distanceTo(c.v2) + 0.14, 0.03, 0.14), trackMat);
     track.position.copy(c.v1).add(c.v2).multiplyScalar(0.5);
     track.rotation.y = -Math.atan2(c.v2.z - c.v1.z, c.v2.x - c.v1.x);
+    track.renderOrder = 0.5; // over regions and under the platforms of collections
     group.add(track);
   }
   const length = path.getLength();
@@ -423,7 +427,7 @@ function makeFlow(e, fromMesh, toMesh) {
     payloads.push(p);
   }
   group.visible = false;
-  return { edge: e, path, group, payloads, speed: e.speed / length };
+  return { edge: e, ends: [fromMesh, toMesh], path, group, trackMat, payloads, speed: e.speed / length };
 }
 
 // A code panel: the HTML element placed in 3D, over a dark slab that casts a
@@ -564,11 +568,15 @@ export function buildWorld(scene, spec, panels, themeEl) {
       g.apply(g.grow);
     }
     for (const f of flows) {
-      f.group.visible = f.edge.step <= step;
+      // An edge fades out as a mesh at either end shrinks away.
+      const shows = Math.min(1, ...f.ends.map((m) => m.userData.pose.scale));
+      f.group.visible = f.edge.step <= step && shows > 0.01;
+      f.trackMat.opacity = TRACK_OPACITY * shows;
       // Payloads run on the edges introduced at this step, and on every edge at the final step.
       const running = !still && (f.edge.step === step || step >= lastEdgeStep);
       for (const p of f.payloads) {
         p.visible = running;
+        p.scale.setScalar(Math.max(shows, 0.001));
         const pos = f.path.getPointAt((p.userData.offset + t * f.speed) % 1);
         p.position.set(pos.x, 0.05, pos.z); // resting on the track
       }

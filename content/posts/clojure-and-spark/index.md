@@ -420,28 +420,99 @@ Clojure developers write programs by evaluating forms in a running REPL connecte
 Spark is built for the same workflow. `spark-shell` and `pyspark` start a session with the cluster attached, and much Spark work starts in a notebook. The same DataFrame code then runs unchanged as a scheduled job through `spark-submit`. A Clojure REPL attached to a Spark session combines the two: the session holds cached DataFrames and the cluster's executors while you redefine functions around it.
 
 ```clojure :shot
-{:focus [:clj-values :spark-lazy] :text :right}
+{:focus [:v1-call :v2-call :v3-call :leaf-ax :leaf-gy] :text :right}
 ```
 
 ```clojure :scene
-{:meshes [{:id :clj-values :label "Persistent collections" :at [39 -2.6] :size [2.4 0.9 2] :color :blue}
-          {:id :spark-lazy :label "Immutable DataFrames" :at [39 2.6] :size [2.4 0.9 2] :color :orange}]
- :edges [{:from :clj-values :to :spark-lazy :color :violet}]}
+{:meshes [;; a vector of eight keywords, as a tree
+          {:id :v1 :sign "v1" :sign-side :top :at [39 -1] :size [1.6 0.5 1.6] :color :blue}
+          {:id :v1-left :at [36.9 3.5] :size [1 0.5 1] :color :blue}
+          {:id :v1-right :at [41.1 3.5] :size [1 0.5 1] :color :blue}
+          {:id :leaf-ab :sign ":a :b" :sign-side :top :at [35.55 8] :size [1.7 0.4 1.1] :color :blue}
+          {:id :leaf-cd :sign ":c :d" :sign-side :top :at [37.85 8] :size [1.7 0.4 1.1] :color :blue}
+          {:id :leaf-ef :sign ":e :f" :sign-side :top :at [40.15 8] :size [1.7 0.4 1.1] :color :blue}
+          {:id :leaf-gh :sign ":g :h" :sign-side :top :at [42.45 8] :size [1.7 0.4 1.1] :color :blue}
+          ;; the nodes that the first call adds
+          {:id :v2 :sign "v2" :sign-side :top :at [34.2 -1] :size [1.6 0.5 1.6] :color :orange}
+          {:id :v2-left :at [34.1 3.5] :size [1 0.5 1] :color :orange}
+          {:id :leaf-ax :sign ":a :x" :sign-side :top :at [33.25 8] :size [1.7 0.4 1.1] :color :orange}
+          ;; the nodes that the second call adds
+          {:id :v3 :sign "v3" :sign-side :top :at [43.8 -1] :size [1.6 0.5 1.6] :color :green}
+          {:id :v3-right :at [43.9 3.5] :size [1 0.5 1] :color :green}
+          {:id :leaf-gy :sign ":g :y" :sign-side :top :at [44.75 8] :size [1.7 0.4 1.1] :color :green}
+          ;; The calls, on specks of their own, so that each shows before the root it returns.
+          {:id :v1-call :label "[:a :b … :h]" :at [39 -2.5] :size [0.01 0.01 0.01] :color :blue}
+          {:id :v2-call :label "(assoc v1 1 :x)" :at [34.2 -2.5] :size [0.01 0.01 0.01] :color :orange}
+          {:id :v3-call :label "(assoc v2 7 :y)" :at [43.8 -2.5] :size [0.01 0.01 0.01] :color :green}]
+ :edges [{:from :v1 :to :v1-left :route :straight :color :blue}
+         {:from :v1 :to :v1-right :route :straight :color :blue}
+         {:from :v1-left :to :leaf-ab :route :straight :color :blue}
+         {:from :v1-left :to :leaf-cd :route :straight :color :blue}
+         {:from :v1-right :to :leaf-ef :route :straight :color :blue}
+         {:from :v1-right :to :leaf-gh :route :straight :color :blue}
+         ;; v2 shares the right half of v1
+         {:from :v2 :to :v2-left :route :straight :color :orange}
+         {:from :v2 :to :v1-right :route :straight :color :orange}
+         {:from :v2-left :to :leaf-ax :route :straight :color :orange}
+         {:from :v2-left :to :leaf-cd :route :straight :color :orange}
+         ;; v3 shares the left half of v2
+         {:from :v3 :to :v2-left :route :straight :color :green}
+         {:from :v3 :to :v3-right :route :straight :color :green}
+         {:from :v3-right :to :leaf-ef :route :straight :color :green}
+         {:from :v3-right :to :leaf-gy :route :straight :color :green}]
+ :frames [{}
+          {}
+          ;; go back to the first vector
+          {:v2 {:scale 0} :v2-left {:scale 0} :leaf-ax {:scale 0} :v2-call {:scale 0}
+           :v3 {:scale 0} :v3-right {:scale 0} :leaf-gy {:scale 0} :v3-call {:scale 0}}
+          {}
+          ;; call assoc, copy the path to the change, and return a new root
+          {:v2-call {:scale 1}}
+          {:leaf-ax {:scale 1}}
+          {:v2-left {:scale 1}}
+          {:v2 {:scale 1}}
+          {}
+          ;; and again, from the second vector
+          {:v3-call {:scale 1}}
+          {:leaf-gy {:scale 1}}
+          {:v3-right {:scale 1}}
+          {:v3 {:scale 1}}]
+          ;; the loop returns to the start, with all three vectors
+ :transition 0.6
+ :pause 0.5}
 ```
 
-## Immutable values and deferred work
+## Immutable values
 
-Clojure's collections are persistent. Adding to a map returns a new map and leaves the old one unchanged, so values can be shared freely between threads and functions. DataFrames are immutable too: every transformation returns a new DataFrame that refers to its parent's plan.
+Clojure's collections are persistent. Adding to a map returns a new map and leaves the old one unchanged, so values can be shared freely between threads and functions. This doesn't copy the whole collection. Vectors and all but the smallest maps are stored as trees, and a change copies only the nodes between the root and the value that changed. The new root points to those copies, and to the old nodes for everything else.
 
-Both also defer work. A lazy sequence computes elements as they're consumed, and a DataFrame computes nothing until an action asks for results. Immutability is also what makes Spark's fault tolerance work. A lost partition is recomputed from its lineage, which is correct only if the transformations are deterministic functions of their input, the kind of function Clojure encourages.
+DataFrames are immutable too. Every transformation returns a new DataFrame that refers to its parent's plan.
+
+Immutability is also what makes Spark's fault tolerance work. A lost partition is recomputed from its lineage, which is correct only if the transformations are deterministic functions of their input, the kind of function Clojure encourages.
 
 ```clojure :shot
-{:focus [:clj-code-data :catalyst] :text :left}
+{:focus [:clj-lazy :spark-lazy] :text :left}
 ```
 
 ```clojure :scene
-{:meshes [{:id :clj-code-data :label "Code as data" :at [59 -2.6] :size [2.4 0.9 2] :color :blue}
-          {:id :catalyst :label "Catalyst plans" :at [59 2.6] :size [2.4 0.9 2] :color :orange}]
+{:meshes [{:id :clj-lazy :label "Lazy sequences" :at [59 -2.6] :size [2.4 0.9 2] :color :blue}
+          {:id :spark-lazy :label "Lazy DataFrames" :at [59 2.6] :size [2.4 0.9 2] :color :orange}]
+ :edges [{:from :clj-lazy :to :spark-lazy :color :violet}]}
+```
+
+## Deferred work
+
+Clojure and Spark both defer work. A lazy sequence computes elements as they're consumed, and a DataFrame computes nothing until an action asks for results.
+
+Deferring work makes it possible to skip some of it. `(take 5 (filter premium? products))` stops filtering soon after it finds five products, and `products.where("price > 40").take(5)` stops reading partitions once it has five rows. The two differ in what they keep. A lazy sequence holds on to the elements it has computed, while a DataFrame runs its plan again for each action unless it's cached.
+
+```clojure :shot
+{:focus [:clj-code-data :catalyst] :text :right}
+```
+
+```clojure :scene
+{:meshes [{:id :clj-code-data :label "Code as data" :at [79 -22.6] :size [2.4 0.9 2] :color :blue}
+          {:id :catalyst :label "Catalyst plans" :at [79 -17.4] :size [2.4 0.9 2] :color :orange}]
  :edges [{:from :clj-code-data :to :catalyst :color :violet}]}
 ```
 
@@ -453,7 +524,7 @@ Spark's queries are data too. A DataFrame is a tree of logical operators, and Ca
 
 
 ```clojure :shot
-{:focus [:clj-logo :catalyst] :text :bottom}
+{:focus [:clj-logo :spark-names :catalyst] :text :bottom}
 ```
 
 ## Problems

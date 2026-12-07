@@ -27,6 +27,7 @@
 (def ^:private svg-tilts #{:flat :upright-left :upright-right})
 (def ^:private label-sides #{:back :front})
 (def ^:private sign-sides #{:front :top})
+(def ^:private routes #{:elbow :straight})
 
 (defn- default-size
   "`mesh` with `size` unless it has its own or its shape takes none."
@@ -145,11 +146,13 @@
         (resolve-mesh post what (default-size [0.5 0.3 0.5] entry))))))
 
 (defn- resolve-edge
-  "Checks an edge's :payload and :speed and fills in what they leave out. The
+  "Checks an edge's :route, :payload and :speed and fills in what they leave out. The
   result's :payload is a mesh, or nil for an edge without one."
-  [{:keys [path] :as post} {:keys [from to color payload speed] :or {payload false speed 0.72} :as edge}]
+  [{:keys [path] :as post} {:keys [from to color route payload speed] :or {route :elbow payload false speed 0.72} :as edge}]
   (let [what  (str "the edge from " from " to " to)
         fail! #(throw (ex-info (str path ": " what " " %) {:edge edge}))]
+    (when-not (routes route)
+      (fail! (str "has :route " (pr-str route) ", but :route is one of " (str/join ", " (sort routes)))))
     (when-not (or (false? payload) (map? payload))
       (fail! (str "has :payload " (pr-str payload) ", but :payload is a mesh, such as "
                   "{:shape :cylinder :size [0.4 0.2 0.4]}, or false for none")))
@@ -160,6 +163,7 @@
     (when-not (and (number? speed) (pos? speed))
       (fail! (str "has :speed " (pr-str speed) ", but :speed is a positive number")))
     (assoc edge
+           :route route
            :speed speed
            :payload (when payload
                       (resolve-mesh post (str "the payload of " what)
@@ -320,8 +324,8 @@
   {:meshes (for [{:keys [id at step] :as mesh} meshes]
              (assoc (mesh-data mesh) :id (name id) :at at :step step :scale (:scale mesh) :shown (:shown mesh)
                     :details (details? mesh)))
-   :edges  (for [{:keys [from to step lane payload speed] :as e} edges]
-             {:from (name from) :to (name to) :step step :lane (or lane 0) :color (color (:color e))
+   :edges  (for [{:keys [from to step lane route payload speed] :as e} edges]
+             {:from (name from) :to (name to) :step step :lane (or lane 0) :route (name route) :color (color (:color e))
               :payload (some-> payload mesh-data) :speed speed})
    :loops  loops
    :panels (into {} (for [{:keys [id at width tilt step]} panels]
