@@ -281,13 +281,13 @@ Did you mean one of the following? [`price`, `product`, `category`].
 ```clojure :scene
 {:meshes [;; the stages, assembled
           {:id :join :sign "join" :sign-side :top :studs 6 :at [39 -22.7] :size [6.4 1 1.8] :color :slate
-           :details "Gives each order the price of its product.\n\nIn Clojure, `(map #(assoc % :price (prices (:product %))))`, where `prices` is a map from products to prices.\n\nIn Spark, `orders.join(products, \"product\")`."}
+           :details "Gives each order the price of its product.\n\nIn Clojure, `(set/join products orders)`. It returns a set, so identical orders are merged. Spark keeps them all.\n\nIn Spark, `orders.join(products, \"product\")`."}
           {:id :filter :sign "filter" :sign-side :top :studs 6 :at [39 -20.9] :size [6.4 1 1.8] :color :green
            :details "Keeps the orders from 2026.\n\nIn Clojure, `(filter #(= 2026 (year (:date %))))`.\n\nIn Spark, `.where(F.year(\"date\") == 2026)`."}
           {:id :project :sign "project" :sign-side :top :studs 6 :at [39 -19.1] :size [6.4 1 1.8] :color :orange
            :details "Keeps only the quarter and the price.\n\nIn Clojure, `(map (fn [{:keys [date price]}] {:quarter (quarter date) :price price}))`.\n\nIn Spark, `.select(F.quarter(\"date\").alias(\"quarter\"), \"price\")`."}
           {:id :aggregate :sign "aggregate" :sign-side :top :studs 6 :at [39 -17.3] :size [6.4 1 1.8] :color :violet
-           :details "Adds up the prices in each quarter.\n\nIn Clojure, the reducing function `(fn [revenue {:keys [quarter price]}] (update revenue quarter (fnil + 0) price))`.\n\nIn Spark, `.groupBy(\"quarter\").agg(F.sum(\"price\").alias(\"revenue\"))`."}
+           :details "Adds up the prices in each quarter.\n\nIn Clojure, `(group-by :quarter)`, then a `map` that adds up each group's prices with `(reduce + (map :price rows))`.\n\nIn Spark, `.groupBy(\"quarter\").agg(F.sum(\"price\").alias(\"revenue\"))`."}
           ;; what goes into the first and comes out of the last
           {:id :products-in :shape :table :at [36.59 -26.95] :color :blue
            :columns ["product" "price"]
@@ -351,28 +351,6 @@ Clojure code that processes data reads as a pipeline: `->` and `->>` pass a valu
 
 A chain of DataFrame methods is the same kind of description. Building it runs nothing. When an action asks for results, Catalyst optimizes the whole chain, and whole-stage code generation compiles neighbouring operators into one generated function that loops over the rows once. That's the fusion transducers perform, applied to a query plan.
 
-```clojure :tab "Clojure"
-(def prices
-  (into {} (map (juxt :product :price)) products))
-
-(def xf
-  (comp
-   (map #(assoc % :price (prices (:product %))))  ; join
-   (filter #(= 2026 (year (:date %))))
-   (map (fn [{:keys [date price]}]                ; project
-          {:quarter (quarter date) :price price}))))
-
-(def add-revenue
-  (completing
-   (fn [revenue {:keys [quarter price]}]
-     (update revenue quarter (fnil + 0) price))))
-
-(transduce xf add-revenue {} orders)
-;; => {1 44.99, 2 69.98, 3 59.99}
-
-(async/transduce xf add-revenue {} orders-chan)
-```
-
 ```python :tab "Spark"
 from pyspark.sql import functions as F
 
@@ -401,6 +379,18 @@ revenue.explain()  # *(2) marks operators compiled together
       +- BroadcastExchange
          +- *(1) ColumnarToRow
             +- FileScan parquet [product, price]
+```
+
+```clojure :tab "Clojure"
+(->> orders
+     (set/join products)
+     (filter #(= 2026 (year (:date %))))
+     (map (fn [{:keys [date price]}]
+            {:quarter (quarter date) :price price}))
+     (group-by :quarter)
+     (map (fn [[quarter rows]]
+            {:quarter quarter
+             :revenue (reduce + (map :price rows))})))
 ```
 
 ```clojure :shot
