@@ -184,6 +184,17 @@ function makeSign(text, side, [w, h, d]) {
   return mesh;
 }
 
+// A row of `n` studs, like those of a toy brick, on the front of a box of size [w, h, d].
+function makeStuds(n, color, [w, h, d]) {
+  const r = 0.3 * Math.min(w / n, h), length = 0.6 * r;
+  const geo = new THREE.CylinderGeometry(r, r, length, 32).rotateX(Math.PI / 2);
+  return Array.from({ length: n }, (_, i) => {
+    const stud = solid(geo, color);
+    stud.position.set(((i + 0.5) / n - 0.5) * w, h / 2, (d + length) / 2);
+    return stud;
+  });
+}
+
 // Collections hold rows of boxes, from back to front, on a thin, see-through
 // platform. For each shape, these are the contents of its rows and the opacity
 // of the box at a column and row. The names of fields stand out from values.
@@ -353,6 +364,7 @@ function makeMesh(m, level = 0) {
     geo.translate(0, h / 2, 0); // sit on the ground, so scaling y grows it upward
     mesh = solid(geo, m.color);
     if (m.sign) mesh.add(makeSign(m.sign, m.signSide, size));
+    if (m.studs) mesh.add(...makeStuds(m.studs, m.color, size));
   }
   mesh.userData.size = size;
   mesh.userData.labels = entries.flatMap((e) => e.userData.labels);
@@ -592,7 +604,7 @@ function openDetails(container, spec) {
     dialog.addEventListener('click', (ev) => { if (ev.target === dialog) dialog.close(); });
     document.body.append(dialog);
   }
-  dialog.querySelector('.c-scene-dialog__title').textContent = spec.label;
+  dialog.querySelector('.c-scene-dialog__title').textContent = spec.label ?? spec.sign;
   const template = container.querySelector(`template[data-mesh="${CSS.escape(spec.id)}"]`);
   dialog.querySelector('.c-scene-dialog__body').replaceChildren(template.content.cloneNode(true));
   dialog.showModal();

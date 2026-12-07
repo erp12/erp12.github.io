@@ -265,7 +265,7 @@ A mesh can hold other meshes. `:shape :seq` draws its `:entries` in a row of box
 
 ```clojure :scene
 {:meshes [{:id :queue :label "Queue" :shape :region :label-side :front :at [-0.2 20.8] :size [2.4 2.4] :color :green}
-          {:id :task :at [1 22] :size [0.8 0.8 0.8] :color :orange}
+          {:id :task :at [1 22] :size [0.8 0.8 0.8] :color :orange :studs 2}
           {:id :worker :label "Worker" :sign "run" :at [6 22] :size [1.6 1.2 1.6] :color :blue
            :details "Takes a task from the queue, runs it and waits for the next one."}]
  :frames [{:task {:at [4.4 22]}}
@@ -281,7 +281,7 @@ A mesh can hold other meshes. `:shape :seq` draws its `:entries` in a row of box
 
 ```clojure
 {:meshes [{:id :task :at [1 22]
-           :size [0.8 0.8 0.8] :color :orange}
+           :size [0.8 0.8 0.8] :color :orange :studs 2}
           {:id :worker :label "Worker" :sign "run"
            :at [6 22] :size [1.6 1.2 1.6] :color :blue}]
  :frames [{:task {:at [4.4 22]}}
@@ -291,7 +291,7 @@ A mesh can hold other meshes. `:shape :seq` draws its `:entries` in a row of box
  :transition 0.8}
 ```
 
-`:sign` is text on the front of a box, or on its top with `:sign-side :top`, which moves and turns with it. Frames can also change meshes from earlier sections, which go back to their places when the reader moves on.
+`:sign` is text on the front of a box, or on its top with `:sign-side :top`, which moves and turns with it. `:studs` puts a row of studs there, like a toy brick's. Frames can also change meshes from earlier sections, which go back to their places when the reader moves on.
 
 ```clojure :shot
 {:focus [:orders] :text :left}

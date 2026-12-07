@@ -275,56 +275,53 @@ Did you mean one of the following? [`price`, `product`, `category`].
 ```
 
 ```clojure :shot
-{:focus [:query :sales :catalog-answer] :text :right}
+{:focus [:products-in :filter :discount :select :products-out] :text :right}
 ```
 
 ```clojure :scene
-{:meshes [;; what's wanted, which never changes
-          {:id :query :label "query" :shape :map :at [38.81 -25.1] :color :violet
-           :entries [[where price>40]
-                     [select {:shape :seq :color :violet :entries [product category]}]]
-           :details "In Clojure, `(comp (filter #(> (:price %) 40)) (map #(select-keys % [:product :category])))`.\n\nIn Spark, `df.where($\"price\" > 40).select(\"product\", \"category\")`."}
-          ;; the data it's asked of
-          {:id :catalog :label "products" :shape :table :at [38.63 -19.29] :color :blue
+{:meshes [;; the stages, assembled
+          {:id :filter :sign "filter" :sign-side :top :studs 5 :at [39 -21.8] :size [5.4 1 1.8] :color :green
+           :details "In Clojure, `(filter #(> (:price %) 40))`.\n\nIn Spark, `.where($\"price\" > 40)`."}
+          {:id :discount :sign "discount" :sign-side :top :studs 5 :at [39 -20] :size [5.4 1 1.8] :color :orange
+           :details "In Clojure, `(map #(update % :price - 5))`.\n\nIn Spark, `.withColumn(\"price\", $\"price\" - 5)`."}
+          {:id :select :sign "select" :sign-side :top :studs 5 :at [39 -18.2] :size [5.4 1 1.8] :color :violet
+           :details "In Clojure, `(map #(select-keys % [:product :price]))`.\n\nIn Spark, `.select(\"product\", \"price\")`."}
+          ;; what goes into the first and comes out of the last
+          {:id :products-in :shape :table :at [39 -26.2] :color :blue
            :columns ["product" "category" "price"]
            :rows [["Zapper" "Gadget" 59.99]
                   ["Winder" "Widget" 9.99]
-                  ["Beeper" "Gizmo" 44.99]
-                  ["Pinger" "Gadget" 19.99]]}
-          {:id :sales :label "sales" :shape :table :at [39.53 -19.29] :color :blue :scale 0
-           :columns ["customer" "product" "price" "category"]
-           :rows [["Ada" "Winder" 9.99 "Widget"]
-                  ["Grace" "Beeper" 44.99 "Gizmo"]
-                  ["Alan" "Zapper" 59.99 "Gadget"]
-                  ["Edsger" "Beeper" 44.99 "Gizmo"]]}
-          ;; and the answers, which are the parts of the data that fit the query
-          {:id :catalog-answer :shape :table :at [38 -14.22] :color :violet
-           :columns ["product" "category" "price"]
-           :rows [["Zapper" "Gadget" 59.99]
-                  ["Winder" "Widget" 9.99]
-                  ["Beeper" "Gizmo" 44.99]
-                  ["Pinger" "Gadget" 19.99]]
-           :hide ["price" 1 3]}
-          {:id :sales-answer :shape :table :at [38 -19.75] :color :violet :scale 0
-           :columns ["customer" "product" "price" "category"]
-           :rows [["Ada" "Winder" 9.99 "Widget"]
-                  ["Grace" "Beeper" 44.99 "Gizmo"]
-                  ["Alan" "Zapper" 59.99 "Gadget"]
-                  ["Edsger" "Beeper" 44.99 "Gizmo"]]
-           :hide ["customer" "price" 0]}]
+                  ["Beeper" "Gizmo" 44.99]]}
+          {:id :products-out :shape :table :at [39 -14.8] :color :blue
+           :columns ["product" "price"]
+           :rows [["Zapper" 54.99]
+                  ["Beeper" 39.99]]}]
  :frames [{}
-          {:catalog {:scale 0} :catalog-answer {:scale 0}}
-          {:sales {:scale 1} :catalog-answer {:at [38 -20.22] :hide []} :sales-answer {:hide []}}
           {}
-          {:sales-answer {:scale 1}}
-          {:sales-answer {:at [38 -13.75] :hide ["customer" "price" 0]}}
+          ;; take it apart
+          {:products-in {:scale 0} :products-out {:scale 0}}
+          {:filter {:at [38.4 -24] :turn 14} :discount {:at [39.7 -18.9] :turn -14} :select {:at [38.2 -14.6] :turn 12}
+           :products-out {:at [39 -19]}}
           {}
-          {:sales {:scale 0} :sales-answer {:scale 0}}
-          {:catalog {:scale 1}}
+          ;; line up each stage and snap it onto the one before
+          {:filter {:at [39 -21.8] :turn 0}}
+          {:discount {:at [39 -18.9] :turn 0}}
+          {:discount {:at [39 -20]}}
+          {:select {:at [39 -17.1] :turn 0}}
+          {:select {:at [39 -18.2]}}
+          ;; put the input in
+          {:products-in {:scale 1}}
           {}
-          {:catalog-answer {:scale 1}}]
- :transition 0.8
- :pause 0.4}
+          {:products-in {:at [39 -20.6]}}
+          {:products-in {:scale 0} :products-out {:scale 1}}
+          {:products-in {:at [39 -26.2]}}
+          ;; take the output out
+          {:products-out {:at [39 -14.8]}}
+          {}
+          {}]
+          ;; the loop returns to the start: the input is shown again next to its output
+ :transition 0.6
+ :pause 0.25}
 ```
 
 ## Declarative pipelines
