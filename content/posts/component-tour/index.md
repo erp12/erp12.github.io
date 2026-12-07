@@ -265,8 +265,8 @@ A mesh can hold other meshes. `:shape :seq` draws its `:entries` in a row of box
 
 ```clojure :scene
 {:meshes [{:id :queue :label "Queue" :shape :region :label-side :front :at [-0.2 20.8] :size [2.4 2.4] :color :green}
-          {:id :task :at [1 22] :size [0.8 0.8 0.8] :color :orange}
-          {:id :worker :label "Worker" :at [6 22] :size [1.6 1.2 1.6] :color :blue
+          {:id :task :at [1 22] :size [0.8 0.8 0.8] :color :orange :studs 2}
+          {:id :worker :label "Worker" :sign "run" :at [6 22] :size [1.6 1.2 1.6] :color :blue
            :details "Takes a task from the queue, runs it and waits for the next one."}]
  :frames [{:task {:at [4.4 22]}}
           {:task {:scale 0} :worker {:scale 1.2}}
@@ -277,13 +277,13 @@ A mesh can hold other meshes. `:shape :seq` draws its `:entries` in a row of box
 
 ## Animation
 
-`:frames` animates the scene while the reader is in its section. Each frame maps the ids of meshes to what changes: `:at` moves a mesh, `:turn` rotates it by degrees and `:scale` resizes it. Anything a frame leaves out stays as it was in the frame before. After the last frame, everything returns to where it started and the loop repeats. `:transition` is how many seconds it takes to reach each frame, and `:pause` is how many seconds each frame stays before the next:
+`:frames` animates the scene while the reader is in its section. Each frame maps the ids of meshes to what changes: `:at` moves a mesh, `:turn` rotates it by degrees and `:scale` resizes it. A mesh defined with `:scale 0` is hidden until a frame shows it. Anything a frame leaves out stays as it was in the frame before. After the last frame, everything returns to where it started and the loop repeats. `:transition` is how many seconds it takes to reach each frame, and `:pause` is how many seconds each frame stays before the next:
 
 ```clojure
 {:meshes [{:id :task :at [1 22]
-           :size [0.8 0.8 0.8] :color :orange}
-          {:id :worker :label "Worker" :at [6 22]
-           :size [1.6 1.2 1.6] :color :blue}]
+           :size [0.8 0.8 0.8] :color :orange :studs 2}
+          {:id :worker :label "Worker" :sign "run"
+           :at [6 22] :size [1.6 1.2 1.6] :color :blue}]
  :frames [{:task {:at [4.4 22]}}
           {:task {:scale 0} :worker {:scale 1.2}}
           {:task {:at [1 22]} :worker {:turn 90}}
@@ -291,7 +291,7 @@ A mesh can hold other meshes. `:shape :seq` draws its `:entries` in a row of box
  :transition 0.8}
 ```
 
-Frames can also change meshes from earlier sections, which go back to their places when the reader moves on.
+`:sign` is text on the front of a box, or on its top with `:sign-side :top`, which moves and turns with it. `:studs` puts a row of studs there, like a toy brick's. Frames can also change meshes from earlier sections, which go back to their places when the reader moves on.
 
 ```clojure :shot
 {:focus [:orders] :text :left}

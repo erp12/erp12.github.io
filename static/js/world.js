@@ -138,11 +138,10 @@ const CHAR = 0.6 * EM; // width of a character in the monospace font
 const LINE = 1.2 * EM; // height of a line
 const textSize = (text) => [CHAR * [...text].length, 0, LINE * WIDEN_Z * Math.cos(AZIMUTH)];
 
-// `text` in the page's monospace font, flat on the ground. It reads along x,
-// with letters that point away from the camera, so they look upright. `level`
-// is how many collections it's inside.
-function makeText(text, color, level) {
-  const [w] = textSize(text), scale = 96 / EM; // canvas pixels per unit
+// `text` in the page's monospace font, on an upright plane that faces +z. `zoom`
+// is how many times larger it will be shown, which it's drawn sharply enough for.
+function makeText(text, color, zoom = 1) {
+  const [w] = textSize(text), scale = (96 * zoom) / EM; // canvas pixels per unit
   const canvas = document.createElement('canvas');
   canvas.width = Math.max(1, Math.ceil(w * scale)); // a texture can't be empty
   canvas.height = Math.ceil(LINE * scale);
@@ -159,12 +158,41 @@ function makeText(text, color, level) {
   };
   draw();
   document.fonts.load(font, text).then(draw); // again once the web font arrives
-  const up = new THREE.Vector3(-Math.sin(AZIMUTH), 0, -Math.cos(AZIMUTH)).multiplyScalar(WIDEN_Z);
-  const lay = new THREE.Matrix4().makeBasis(new THREE.Vector3(1, 0, 0), up, new THREE.Vector3(0, 1, 0)).setPosition(0, 0.005, 0);
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, LINE).applyMatrix4(lay),
+  return new THREE.Mesh(new THREE.PlaneGeometry(w, LINE),
     new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false }));
+}
+
+// `text` flat on the ground. It reads along x, with letters that point away from
+// the camera, so they look upright. `level` is how many collections it's inside.
+function makeGroundText(text, color, level, zoom) {
+  const mesh = makeText(text, color, zoom);
+  const up = new THREE.Vector3(-Math.sin(AZIMUTH), 0, -Math.cos(AZIMUTH)).multiplyScalar(WIDEN_Z);
+  mesh.geometry.applyMatrix4(new THREE.Matrix4()
+    .makeBasis(new THREE.Vector3(1, 0, 0), up, new THREE.Vector3(0, 1, 0)).setPosition(0, 0.005, 0));
   mesh.renderOrder = level + 1; // over the platform it's on
   return mesh;
+}
+
+// `text` in white on the front or top of a box of size [w, h, d], as large as fits.
+function makeSign(text, side, [w, h, d]) {
+  const [tw, , td] = textSize(text), top = side === 'top';
+  const zoom = Math.min((0.85 * w) / tw, top ? (0.9 * d) / td : (0.6 * h) / LINE);
+  const mesh = top ? makeGroundText(text, 'white', 0, zoom) : makeText(text, 'white', zoom);
+  mesh.scale.setScalar(zoom);
+  if (top) mesh.position.y = h;
+  else mesh.position.set(0, h / 2, d / 2 + 0.005);
+  return mesh;
+}
+
+// A row of `n` studs, like those of a toy brick, on the front of a box of size [w, h, d].
+function makeStuds(n, color, [w, h, d]) {
+  const r = 0.3 * Math.min(w / n, h), length = 0.6 * r;
+  const geo = new THREE.CylinderGeometry(r, r, length, 32).rotateX(Math.PI / 2);
+  return Array.from({ length: n }, (_, i) => {
+    const stud = solid(geo, color);
+    stud.position.set(((i + 0.5) / n - 0.5) * w, h / 2, (d + length) / 2);
+    return stud;
+  });
 }
 
 // Collections hold rows of boxes, from back to front, on a thin, see-through
@@ -287,7 +315,7 @@ function makeRegion(group, { size: [w, , d], color }) {
 
 // Pins the label `el` to a mesh of `size`. A solid shape's is over its middle.
 // A grid's or collection's is over its back edge, where it doesn't cover the
-// contents. A region's is outside its left corner, at the back or the front.
+// contents, and so is that of a box with a sign on top. A region's is outside its left corner, at the back or the front.
 function placeLabel(el, m, [w, h, d]) {
   const label = new CSS2DObject(el);
   if (m.shape === 'region') {
@@ -297,7 +325,7 @@ function placeLabel(el, m, [w, h, d]) {
     label.position.set(-w / 2, 0, front ? d / 2 : -d / 2);
     label.center.set(0, front ? 0 : 1);
   } else {
-    label.position.set(0, h + 0.35, collections[m.shape] || m.cells ? -d / 2 : 0);
+    label.position.set(0, h + 0.35, collections[m.shape] || m.cells || m.signSide === 'top' ? -d / 2 : 0);
     label.center.set(0.5, 1);
   }
   return label;
@@ -317,7 +345,7 @@ function makeMesh(m, level = 0) {
     mesh.userData.layOut = collection.layOut;
     size = collection.layOut(m.shown ?? []);
   } else if (m.shape === 'text') {
-    mesh = makeText(m.text, cssVar(document.documentElement, m.muted ? '--ink-3' : '--ink'), level);
+    mesh = makeGroundText(m.text, cssVar(document.documentElement, m.muted ? '--ink-3' : '--ink'), level);
     size = textSize(m.text);
   } else if (m.shape === 'svg') {
     mesh = new THREE.Group();
@@ -335,6 +363,8 @@ function makeMesh(m, level = 0) {
       : new THREE.BoxGeometry(w, h, d);
     geo.translate(0, h / 2, 0); // sit on the ground, so scaling y grows it upward
     mesh = solid(geo, m.color);
+    if (m.sign) mesh.add(makeSign(m.sign, m.signSide, size));
+    if (m.studs) mesh.add(...makeStuds(m.studs, m.color, size));
   }
   mesh.userData.size = size;
   mesh.userData.labels = entries.flatMap((e) => e.userData.labels);
@@ -358,8 +388,10 @@ function tint(mesh, on) {
   });
 }
 
-// An edge: an L-shaped track on the ground from one mesh to another, with
-// copies of its payload, if it has one, travelling along it.
+const TRACK_OPACITY = 0.55;
+
+// An edge: a track on the ground from one mesh to another, straight or in an L
+// shape, with copies of its payload, if it has one, travelling along it.
 function makeFlow(e, fromMesh, toMesh) {
   const from = fromMesh.position, to = toMesh.position;
   // Tracks run to the middle of a mesh, which hides the end, but stop at the
@@ -369,17 +401,19 @@ function makeFlow(e, fromMesh, toMesh) {
   let startX = from.x + dir * side(fromMesh), endX = to.x - dir * side(toMesh);
   if (dir * (endX - startX) <= 0) [startX, endX] = [from.x, to.x]; // no room between their sides
   const y = 0.04, midX = (startX + endX) / 2;
-  const pts = [[startX, from.z], [midX, from.z], [midX, to.z], [endX, to.z]]
+  const bends = e.route === 'straight' ? [] : [[midX, from.z], [midX, to.z]];
+  const pts = [[startX, from.z], ...bends, [endX, to.z]]
     .map(([x, z]) => new THREE.Vector3(x, y, z + e.lane));
   const path = new THREE.CurvePath();
   for (let i = 0; i < pts.length - 1; i++)
     if (!pts[i].equals(pts[i + 1])) path.add(new THREE.LineCurve3(pts[i], pts[i + 1]));
   const group = new THREE.Group();
-  const trackMat = new THREE.MeshLambertMaterial({ color: e.color, transparent: true, opacity: 0.55 });
+  const trackMat = new THREE.MeshLambertMaterial({ color: e.color, transparent: true, opacity: TRACK_OPACITY, depthWrite: false });
   for (const c of path.curves) {
     const track = new THREE.Mesh(new THREE.BoxGeometry(c.v1.distanceTo(c.v2) + 0.14, 0.03, 0.14), trackMat);
     track.position.copy(c.v1).add(c.v2).multiplyScalar(0.5);
     track.rotation.y = -Math.atan2(c.v2.z - c.v1.z, c.v2.x - c.v1.x);
+    track.renderOrder = 0.5; // over regions and under the platforms of collections
     group.add(track);
   }
   const length = path.getLength();
@@ -393,7 +427,7 @@ function makeFlow(e, fromMesh, toMesh) {
     payloads.push(p);
   }
   group.visible = false;
-  return { edge: e, path, group, payloads, speed: e.speed / length };
+  return { edge: e, ends: [fromMesh, toMesh], path, group, trackMat, payloads, speed: e.speed / length };
 }
 
 // A code panel: the HTML element placed in 3D, over a dark slab that casts a
@@ -430,7 +464,7 @@ function makePanel({ el, at, width, tilt }, slabColor) {
 }
 
 // Builds `spec` ({meshes, edges, loops}) and `panels` ([{id, el, at, width, tilt,
-// step}], where `el` is in the document at its in-scene size) into `scene`.
+// scale, step}], where `el` is in the document at its in-scene size) into `scene`.
 // `themeEl` supplies the colour tokens.
 export function buildWorld(scene, spec, panels, themeEl) {
   const corners = {}; // id → points the camera frames for it
@@ -448,7 +482,7 @@ export function buildWorld(scene, spec, panels, themeEl) {
     byId[m.id] = mesh;
     const region = m.shape === 'region';
     if (!region) meshes.push(mesh);
-    const rest = { at: m.at, turn: 0, scale: 1, shown: m.shown };
+    const rest = { at: m.at, turn: 0, scale: m.scale, shown: m.shown };
     mesh.userData.rest = mesh.userData.pose = rest;
     // A collection's back left corner stays put, so it grows and shrinks at the
     // front and right.
@@ -471,8 +505,12 @@ export function buildWorld(scene, spec, panels, themeEl) {
   for (const p of panels) {
     const { holder, corners: c } = makePanel(p, slabColor);
     scene.add(holder);
+    byId[p.id] = holder;
     corners[p.id] = c;
-    growers.push({ object: holder, step: p.step, grow: 0, apply: (g) => holder.scale.setScalar(Math.max(g, 0.001)) });
+    const rest = { at: p.at, turn: 0, scale: p.scale, shown: [] };
+    Object.assign(holder.userData, { rest, pose: rest, cornersIn: () => c });
+    growers.push({ object: holder, step: p.step, grow: 0,
+                   apply: (g) => holder.scale.setScalar(Math.max(g * holder.userData.pose.scale, 0.001)) });
   }
   const flows = spec.edges.map((e) => makeFlow(e, byId[e.from], byId[e.to]));
   for (const f of flows) scene.add(f.group);
@@ -530,15 +568,19 @@ export function buildWorld(scene, spec, panels, themeEl) {
     for (const g of growers) {
       const want = g.step <= step ? 1 : 0;
       g.grow = still ? want : g.grow + (want - g.grow) * Math.min(1, dt * 8);
-      g.object.visible = g.grow > 0.01;
+      g.object.visible = g.grow > 0.01 && g.object.userData.pose.scale > 0.01;
       g.apply(g.grow);
     }
     for (const f of flows) {
-      f.group.visible = f.edge.step <= step;
+      // An edge fades out as a mesh at either end shrinks away.
+      const shows = Math.min(1, ...f.ends.map((m) => m.userData.pose.scale));
+      f.group.visible = f.edge.step <= step && shows > 0.01;
+      f.trackMat.opacity = TRACK_OPACITY * shows;
       // Payloads run on the edges introduced at this step, and on every edge at the final step.
       const running = !still && (f.edge.step === step || step >= lastEdgeStep);
       for (const p of f.payloads) {
         p.visible = running;
+        p.scale.setScalar(Math.max(shows, 0.001));
         const pos = f.path.getPointAt((p.userData.offset + t * f.speed) % 1);
         p.position.set(pos.x, 0.05, pos.z); // resting on the track
       }
@@ -574,7 +616,7 @@ function openDetails(container, spec) {
     dialog.addEventListener('click', (ev) => { if (ev.target === dialog) dialog.close(); });
     document.body.append(dialog);
   }
-  dialog.querySelector('.c-scene-dialog__title').textContent = spec.label;
+  dialog.querySelector('.c-scene-dialog__title').textContent = spec.label ?? spec.sign;
   const template = container.querySelector(`template[data-mesh="${CSS.escape(spec.id)}"]`);
   dialog.querySelector('.c-scene-dialog__body').replaceChildren(template.content.cloneNode(true));
   dialog.showModal();
