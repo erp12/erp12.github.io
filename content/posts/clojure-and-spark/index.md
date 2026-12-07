@@ -18,13 +18,13 @@ Apache Spark is a dominante framework for distributed computing, especially for 
 Clojure and Apache Spark both run on the JVM, but sharing a runtime isn't why they fit together. Over its first few years, Spark's API moved from distributed collections of arbitrary objects to DataFrames: open, generic data transformed by a library of generic functions in declarative pipelines, often written interactively. Clojure has been built on those ideas from the start. This post walks through the similarities, then through the technical problems that make using Spark from Clojure harder than it should be, and the open source projects that have tried to solve them.
 
 ```clojure :scene
-{:meshes [{:id :spark-data :label "Spark DataFrame" :shape :table :at [-3.7 3] :color :orange
+{:meshes [{:id :spark-data :label "Spark DataFrame" :shape :table :at [0 3] :color :orange
            :columns ["name" "population" "country" "megacity"]
            :rows [["Tokyo" 37194000 nil true]
                   ["Delhi" 32941000 nil true]
                   ["Lisbon" 545923 "PT" false]]
            :hide ["megacity"]}
-          {:id :clj-data :label "Clojure vector of maps" :shape :seq :at [-3.7 -3] :color :green
+          {:id :clj-data :label "Clojure vector of maps" :shape :seq :at [0 -3] :color :green
            :entries [{:shape :map :color :blue
                       :entries [[:name "Tokyo"]
                                 [:population 37194000]
@@ -48,16 +48,13 @@ Clojure and Apache Spark both run on the JVM, but sharing a runtime isn't why th
 ```clojure :scene
 {:frames [;; add a field
           {:clj-data {:hide []} :spark-data {:hide []}}
-          {}
           ;; filter on it
           {:clj-data {:hide [2]} :spark-data {:hide [2]}}
-          {}
           ;; drop it
-          {:clj-data {:hide [2 :megacity]} :spark-data {:hide [2 "megacity"]}}
-          {}
-          ;; concat the row that was filtered out
-          {:clj-data {:hide [:megacity]} :spark-data {:hide ["megacity"]}}]
- :beat 1.2}
+          {:clj-data {:hide [2 :megacity]} :spark-data {:hide [2 "megacity"]}}]
+          ;; the loop returns to the start: concat the row that was filtered out
+ :transition 0.3
+ :pause 2}
 ```
 
 ## Open data built from generic types
@@ -101,40 +98,41 @@ One of Clojure core design philosopies is to allow make it easier to build "situ
 {:focus [:clojure-names :spark-names] :text :right :zoom 1.1}
 ```
 
+
 ```clojure :scene
-{:meshes [{:id :clojure-names :label "Clojure" :shape :region :at [9 -1.65] :size [10.4 6.5] :color :green}
-          {:id :spark-names :label "Spark" :shape :region :label-side :front :at [9 0.85] :size [10.4 6.7] :color :orange}
-          {:id :clj-filter :label "filter" :at [5 -3.5] :size [0.9 0.3 0.6] :color :green}
-          {:id :keep-rows :label "Keep rows" :shape :grid :at [5 0] :size [1.5 0.3 2]
+{:meshes [{:id :clojure-names :label "Clojure" :shape :region :at [0 10] :size [10.4 6.5] :color :green}
+          {:id :spark-names :label "Spark" :shape :region :label-side :front :at [0 12] :size [10.4 6.7] :color :orange}
+
+          {:id :clj-filter :label "filter" :at [1 -3.5] :size [0.9 0.3 0.6] :color :green}
+          {:id :keep-rows :label "Keep rows" :shape :grid :at [1 0] :size [1.5 0.3 2]
            :cells [[:blue :blue :blue]
                    [nil nil nil]
                    [:blue :blue :blue]
-                   [nil nil nil]]
-           :details "`(filter pred rows)` in Clojure, `rows.where(condition)` in Spark. Spark also accepts `filter`. `clojure.set/select` does the same to a set, while `select` in Spark keeps columns."}
-          {:id :spark-where :label "where" :at [5 3] :size [0.9 0.3 0.6] :color :orange}
+                   [nil nil nil]]}
+          {:id :spark-where :label "where" :at [1 3] :size [0.9 0.3 0.6] :color :orange}
+
           {:id :clj-project :label "set/project" :at [7.4 -3.5] :size [0.9 0.3 0.6] :color :green}
           {:id :keep-columns :label "Keep columns" :shape :grid :at [7.4 0] :size [1.5 0.3 2]
            :cells [[:blue nil :blue]
                    [:blue nil :blue]
                    [:blue nil :blue]
-                   [:blue nil :blue]]
-           :details "`(set/project rows [:city :country])` in Clojure, `rows.select(\"city\", \"country\")` in Spark. Clojure returns a set, so rows that become equal are merged. Spark keeps them all."}
+                   [:blue nil :blue]]}
           {:id :spark-select :label "select" :at [7.4 3] :size [0.9 0.3 0.6] :color :orange}
+
           {:id :clj-join :label "set/join" :at [10.2 -3.5] :size [0.9 0.3 0.6] :color :green}
           {:id :match-rows :label "Match on a key" :shape :grid :at [10.2 0] :size [2.5 0.3 2]
            :cells [[:blue :blue :violet :sand :sand]
                    [:blue :blue :violet :sand :sand]
                    [:blue :blue :violet :sand :sand]
-                   [:blue :blue :violet :sand :sand]]
-           :details "`(set/join cities countries)` in Clojure, `cities.join(countries, \"country_code\")` in Spark. Clojure matches on the keys both sides have unless you name them. The violet column is the key."}
+                   [:blue :blue :violet :sand :sand]]}
           {:id :spark-join :label "join" :at [10.2 3] :size [0.9 0.3 0.6] :color :orange}
+
           {:id :clj-concat :label "concat" :at [13 -3.5] :size [0.9 0.3 0.6] :color :green}
           {:id :stack-rows :label "Stack rows" :shape :grid :at [13 0] :size [1.5 0.3 2]
            :cells [[:blue :blue :blue]
                    [:blue :blue :blue]
                    [:sand :sand :sand]
-                   [:sand :sand :sand]]
-           :details "`(concat a b)` in Clojure, `a.union(b)` in Spark. Both keep duplicates. Spark lines columns up by position, and `unionByName` lines them up by name."}
+                   [:sand :sand :sand]]}
           {:id :spark-union :label "union" :at [13 3] :size [0.9 0.3 0.6] :color :orange}]
  :edges [{:from :clj-filter :to :keep-rows :color :green}
          {:from :spark-where :to :keep-rows :color :orange}
@@ -291,6 +289,20 @@ In Clojure, code is data. A form is a list that macros can inspect and rewrite b
 
 Spark's queries are data too. A DataFrame is a tree of logical operators, and Catalyst optimizes it with rules that pattern-match on subtrees and return rewritten trees: pushing a filter below a join, folding constants, pruning unused columns. Clojure developers write the same kind of program with `clojure.walk` or Meander. Spark Connect makes the plan literal data on the wire. The client sends an unresolved plan as a Protocol Buffers message, which a Clojure client can build from ordinary maps and vectors.
 
+
+```clojure :shot
+{:focus [:clj-logo :catalyst] :text :bottom}
+```
+
+# Problems
+
+Despite the seemingly high alignment in design philsophies, it is rare to find these two technologies being used in tandem. Clojure largely lacks a solution for large scale data analytics, and despite the shared choice of JVM runtime there remains significant friction in build using Spark inside Clojure applications.
+
+What the hell is going wrong.
+
+Do I just need more vertical space?
+
+
 ```clojure :shot
 {:focus [:repl :scala :driver] :text :left}
 ```
@@ -305,6 +317,7 @@ Spark's queries are data too. A DataFrame is a tree of logical operators, and Ca
  :edges [{:from :repl :to :scala :color :blue}
          {:from :scala :to :driver :color :sand}]}
 ```
+
 
 ## Calling Scala from Clojure
 

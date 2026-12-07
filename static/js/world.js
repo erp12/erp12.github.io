@@ -33,10 +33,12 @@ function between(a, b, k) {
 
 export const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 
-// The pose of the mesh `id`, `t` seconds into a loop. It takes a beat to reach
-// each pose from the one before, and one more to return to the first.
+// The pose of the mesh `id`, `t` seconds into a loop. It holds each pose for
+// `pause` seconds and takes `transition` seconds to reach the next one, which
+// after the last is the first.
 function poseAt(loop, id, t) {
-  const poses = loop.poses[id], beats = t / loop.beat, i = Math.floor(beats), k = beats - i;
+  const poses = loop.poses[id], each = loop.pause + loop.transition, i = Math.floor(t / each);
+  const k = Math.max(0, (t - i * each - loop.pause) / loop.transition);
   return between(poses[i % poses.length], poses[(i + 1) % poses.length], loop.ease === 'linear' ? k : ease(k));
 }
 

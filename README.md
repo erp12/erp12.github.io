@@ -129,9 +129,9 @@ A `clojure :scene` fence holds a map of `:meshes` and `:edges`, and can animate 
           {:id :worker :label "Worker" :at [5 0] :size [1.6 1.2 1.6] :color :blue}]
  :frames [{:task {:at [3.4 0]}}
           {:task {:scale 0} :worker {:scale 1.2}}
-          {}
           {:task {:at [0 0]} :worker {:scale 1}}]
- :beat 0.8}
+ :transition 0.8
+ :pause 0.5}
 ```
 
 - `:frames` is a vector of maps from mesh ids to what changes. The meshes can be from this section or an earlier one.
@@ -139,8 +139,9 @@ A `clojure :scene` fence holds a map of `:meshes` and `:edges`, and can animate 
   - `:turn` is how many degrees the mesh is turned anticlockwise, seen from above, from how it's defined. Meshes turn the shorter way round, so a full spin is made of steps under 180 degrees, as in `[{:fan {:turn 120}} {:fan {:turn 240}}]`.
   - `:scale` multiplies the mesh's size. `0` hides it.
   - `:hide` takes parts out of a collection or table, which closes up around them; see below.
-- The loop starts from the scene as it's defined, takes each frame in turn, and then returns to the start. Anything a frame leaves out stays as it was in the frame before, so `{}` is a pause.
-- `:beat` is how many seconds each frame takes, and the return to the start (default 1).
+- The loop starts from the scene as it's defined, takes each frame in turn, and then returns to the start. Anything a frame leaves out stays as it was in the frame before.
+- `:transition` is how many seconds it takes to reach each frame, and to return to the start (default 1).
+- `:pause` is how many seconds each frame stays before the next transition (default 0). The loop begins with a pause at the start.
 - `:ease` is `:smooth` (default), which slows down at each frame, or `:linear`, which keeps a constant speed, for continuous movement such as spinning.
 
 `:hide` is a vector of the fields and positions to leave out. A field is a key of a `:map`, a key of every map in a `:seq`, or the name of a `:table`'s column. A position is the number of an entry in a `:seq` or a row in a `:table`, counting from 0. Each `:hide` replaces the one before, so `[]` shows everything. To add something in a frame, define the mesh with it and hide it there:

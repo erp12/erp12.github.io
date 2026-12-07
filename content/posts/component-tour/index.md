@@ -270,12 +270,12 @@ A mesh can hold other meshes. `:shape :seq` draws its `:entries` in a row of box
           {:task {:scale 0} :worker {:scale 1.2}}
           {:task {:at [1 22]} :worker {:turn 90}}
           {:worker {:scale 1}}]
- :beat 0.8}
+ :transition 0.8}
 ```
 
 ## Animation
 
-`:frames` animates the scene while the reader is in its section. Each frame maps the ids of meshes to what changes: `:at` moves a mesh, `:turn` rotates it by degrees and `:scale` resizes it. Anything a frame leaves out stays as it was in the frame before, and an empty frame is a pause. After the last frame, everything returns to where it started and the loop repeats. `:beat` is how many seconds each frame takes:
+`:frames` animates the scene while the reader is in its section. Each frame maps the ids of meshes to what changes: `:at` moves a mesh, `:turn` rotates it by degrees and `:scale` resizes it. Anything a frame leaves out stays as it was in the frame before. After the last frame, everything returns to where it started and the loop repeats. `:transition` is how many seconds it takes to reach each frame, and `:pause` is how many seconds each frame stays before the next:
 
 ```clojure
 {:meshes [{:id :task :at [1 22]
@@ -286,7 +286,7 @@ A mesh can hold other meshes. `:shape :seq` draws its `:entries` in a row of box
           {:task {:scale 0} :worker {:scale 1.2}}
           {:task {:at [1 22]} :worker {:turn 90}}
           {:worker {:scale 1}}]
- :beat 0.8}
+ :transition 0.8}
 ```
 
 Frames can also change meshes from earlier sections, which go back to their places when the reader moves on.
@@ -303,10 +303,8 @@ Frames can also change meshes from earlier sections, which go back to their plac
                   [3 250 true]]
            :hide ["bulk"]}]
  :frames [{:orders {:hide []}}
-          {}
-          {:orders {:hide [1]}}
-          {}
-          {:orders {:hide ["bulk"]}}]}
+          {:orders {:hide [1]}}]
+ :pause 1}
 ```
 
 ## Changing data
@@ -322,8 +320,6 @@ Frames can also change what a collection or table holds. `:hide` lists the parts
                   [3 250 true]]
            :hide ["bulk"]}]
  :frames [{:orders {:hide []}}
-          {}
-          {:orders {:hide [1]}}
-          {}
-          {:orders {:hide ["bulk"]}}]}
+          {:orders {:hide [1]}}]
+ :pause 1}
 ```

@@ -188,10 +188,10 @@
 
 (defn- resolve-loop
   "Checks the :frames of a scene fence and turns them into
-  {:beat :ease :poses {id [pose …]}}. Each mesh they patch has a pose for the
+  {:transition :pause :ease :poses {id [pose …]}}. Each mesh they patch has a pose for the
   scene as written and one for each frame, with all of :at, :turn, :scale and
   :shown. `meshes` and `edges` are those defined so far, with the meshes resolved."
-  [{:keys [path]} meshes edges {:keys [frames beat ease] :or {beat 1 ease :smooth}}]
+  [{:keys [path]} meshes edges {:keys [frames transition pause ease] :or {transition 1 pause 0 ease :smooth}}]
   (let [fail!   #(throw (ex-info (str path ": " %) {:frames frames}))
         by-id   (into {} (map (juxt :id identity)) meshes)
         joined? (into #{} (mapcat (juxt :from :to)) edges)
@@ -202,8 +202,10 @@
                    (every? #(and (map? %) (every? map? (vals %))) frames))
       (fail! (str ":frames is a vector of maps from mesh ids to what changes, such as [{:client {:at [3 0]}}], not "
                   (pr-str frames))))
-    (when-not (and (number? beat) (pos? beat))
-      (fail! (str ":beat is the seconds each frame takes, a positive number, not " (pr-str beat))))
+    (when-not (and (number? transition) (pos? transition))
+      (fail! (str ":transition is the seconds it takes to reach each frame, a positive number, not " (pr-str transition))))
+    (when-not (and (number? pause) (not (neg? pause)))
+      (fail! (str ":pause is the seconds each frame stays, a number that isn't negative, not " (pr-str pause))))
     (when-not (#{:smooth :linear} ease)
       (fail! (str ":ease is :smooth or :linear, not " (pr-str ease))))
     (doseq [frame frames, [id patch] frame]
@@ -215,7 +217,8 @@
               (not (valid? v)) (fail! (str "a frame gives " id " " k " " (pr-str v) ", but " k " is " expected))))
       (when-let [k (and (joined? id) (some #{:at :hide} (keys patch)))]
         (fail! (str "a frame changes " k " of " id ", but it has edges, which would stay in place"))))
-    {:beat  beat
+    {:transition transition
+     :pause pause
      :ease  ease
      :poses (into {} (for [id (distinct (mapcat keys frames))]
                        [id (vec (reductions merge
