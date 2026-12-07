@@ -275,51 +275,67 @@ Did you mean one of the following? [`price`, `product`, `category`].
 ```
 
 ```clojure :shot
-{:focus [:products-in :filter :discount :select :products-out] :text :right}
+{:focus [:products-in :orders-in :select :filter :aggregate :revenue-out] :text :left}
 ```
 
 ```clojure :scene
 {:meshes [;; the stages, assembled
-          {:id :filter :sign "filter" :sign-side :top :studs 5 :at [39 -21.8] :size [5.4 1 1.8] :color :green
-           :details "In Clojure, `(filter #(> (:price %) 40))`.\n\nIn Spark, `.where($\"price\" > 40)`."}
-          {:id :discount :sign "discount" :sign-side :top :studs 5 :at [39 -20] :size [5.4 1 1.8] :color :orange
-           :details "In Clojure, `(map #(update % :price - 5))`.\n\nIn Spark, `.withColumn(\"price\", $\"price\" - 5)`."}
-          {:id :select :sign "select" :sign-side :top :studs 5 :at [39 -18.2] :size [5.4 1 1.8] :color :violet
-           :details "In Clojure, `(map #(select-keys % [:product :price]))`.\n\nIn Spark, `.select(\"product\", \"price\")`."}
+          {:id :select :sign "select" :sign-side :top :studs 6 :at [39 -21.8] :size [6.4 1 1.8] :color :green
+           :details "Takes the date of each order and the price of its product.\n\nIn Clojure, `(map (fn [{:keys [product date]}] {:date date :price (prices product)}))`, where `prices` is a map from products to prices.\n\nIn Spark, `orders.join(products, \"product\").select(\"date\", \"price\")`."}
+          {:id :filter :sign "filter" :sign-side :top :studs 6 :at [39 -20] :size [6.4 1 1.8] :color :orange
+           :details "Keeps the orders from 2026.\n\nIn Clojure, `(filter #(= 2026 (year (:date %))))`.\n\nIn Spark, `.where(year($\"date\") === 2026)`."}
+          {:id :aggregate :sign "aggregate" :sign-side :top :studs 6 :at [39 -18.2] :size [6.4 1 1.8] :color :violet
+           :details "Adds up the prices in each quarter.\n\nIn Clojure, the reducing function `(fn [revenue {:keys [date price]}] (update revenue (quarter date) (fnil + 0) price))`.\n\nIn Spark, `.groupBy(quarter($\"date\").as(\"quarter\")).agg(sum(\"price\").as(\"revenue\"))`."}
           ;; what goes into the first and comes out of the last
-          {:id :products-in :shape :table :at [39 -26.2] :color :blue
-           :columns ["product" "category" "price"]
-           :rows [["Zapper" "Gadget" 59.99]
-                  ["Winder" "Widget" 9.99]
-                  ["Beeper" "Gizmo" 44.99]]}
-          {:id :products-out :shape :table :at [39 -14.8] :color :blue
+          {:id :products-in :shape :table :at [36.59 -26.05] :color :blue
            :columns ["product" "price"]
-           :rows [["Zapper" 54.99]
-                  ["Beeper" 39.99]]}]
+           :rows [["Zapper" 59.99]
+                  ["Beeper" 44.99]
+                  ["Winder" 9.99]]}
+          {:id :orders-in :shape :table :at [40.78 -26.97] :color :blue
+           :columns ["product" "date"]
+           :rows [["Beeper" "2025-12-30"]
+                  ["Beeper" "2026-02-14"]
+                  ["Zapper" "2026-05-03"]
+                  ["Winder" "2026-05-21"]
+                  ["Zapper" "2026-08-09"]]}
+          {:id :revenue-out :shape :table :at [39 -12.9] :color :blue
+           :columns ["quarter" "revenue"]
+           :rows [[1 44.99]
+                  [2 69.98]
+                  [3 59.99]]}
+          ;; The tables' labels, on specks of their own. Labels are drawn over
+          ;; everything, so they would show while the tables are in the pipeline.
+          {:id :products-name :label "products" :at [36.59 -27.9] :size [0.01 0.01 0.01] :color :blue}
+          {:id :orders-name :label "orders" :at [40.78 -29.74] :size [0.01 0.01 0.01] :color :blue}
+          {:id :revenue-name :label "quarterly revenue" :at [39 -14.75] :size [0.01 0.01 0.01] :color :blue}]
  :frames [{}
           {}
           ;; take it apart
-          {:products-in {:scale 0} :products-out {:scale 0}}
-          {:filter {:at [38.4 -24] :turn 14} :discount {:at [39.7 -18.9] :turn -14} :select {:at [38.2 -14.6] :turn 12}
-           :products-out {:at [39 -19]}}
+          {:products-in {:scale 0} :orders-in {:scale 0} :revenue-out {:scale 0}
+           :products-name {:scale 0} :orders-name {:scale 0} :revenue-name {:scale 0}}
+          {:select {:at [38.4 -24] :turn 12} :filter {:at [39.7 -18.7] :turn -13} :aggregate {:at [38.2 -14.2] :turn 10}
+           :revenue-out {:at [39 -20]}}
           {}
           ;; line up each stage and snap it onto the one before
-          {:filter {:at [39 -21.8] :turn 0}}
-          {:discount {:at [39 -18.9] :turn 0}}
-          {:discount {:at [39 -20]}}
-          {:select {:at [39 -17.1] :turn 0}}
-          {:select {:at [39 -18.2]}}
-          ;; put the input in
-          {:products-in {:scale 1}}
+          {:select {:at [39 -21.8] :turn 0}}
+          {:filter {:at [39 -18.9] :turn 0}}
+          {:filter {:at [39 -20]}}
+          {:aggregate {:at [39 -17.1] :turn 0}}
+          {:aggregate {:at [39 -18.2]}}
+          ;; put the inputs in
+          {:products-in {:scale 1} :orders-in {:scale 1} :products-name {:scale 1} :orders-name {:scale 1}}
           {}
-          {:products-in {:at [39 -20.6]}}
-          {:products-in {:scale 0} :products-out {:scale 1}}
-          {:products-in {:at [39 -26.2]}}
+          {:products-in {:at [37.16 -24.5] :scale 0.82} :orders-in {:at [40.33 -25.27] :scale 0.82}
+           :products-name {:scale 0} :orders-name {:scale 0}}
+          {:products-in {:at [37.16 -20]} :orders-in {:at [40.33 -20]}}
+          {:products-in {:scale 0} :orders-in {:scale 0} :revenue-out {:scale 1}}
+          {:products-in {:at [36.59 -26.05]} :orders-in {:at [40.78 -26.97]}}
           ;; take the output out
-          {:products-out {:at [39 -14.8]}}
-          {}
+          {:revenue-out {:at [39 -12.9]}}
+          {:revenue-name {:scale 1}}
           {}]
-          ;; the loop returns to the start: the input is shown again next to its output
+          ;; the loop returns to the start: the inputs are shown again next to their output
  :transition 0.6
  :pause 0.25}
 ```
