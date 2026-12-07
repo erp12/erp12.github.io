@@ -82,12 +82,84 @@ Options a shot leaves out carry over from the shot before. The build warns about
 
 ### The scene
 
-A `clojure :scene` fence holds a map of `:meshes` and `:edges`. Both kinds of fence hold EDN and are tagged `clojure` so that editors and GitHub highlight them. A section can have several, and ids are unique across the post.
+A `clojure :scene` fence holds a map of `:meshes` and `:edges`, and can animate meshes with `:frames`. Both kinds of fence hold EDN and are tagged `clojure` so that editors and GitHub highlight them. A section can have several, and ids are unique across the post.
 
-- **Meshes** are the solid objects in the scene. `:label` is the text shown above the mesh; a mesh without one has no label. `:at [x z]` is the centre, `:size [width height depth]`, `:shape` is `:box` (default), `:cylinder` or `:svg`. An `:svg` mesh extrudes the SVG file named by `:src` (next to `index.md`), each filled path in its own colour, fitted inside `:size`. A path drawn over earlier ones stands taller, so a background shape becomes a lower plate. Its `:tilt` lays it `:flat` (default, extruded upward) or stands it `:upright-left` or `:upright-right`, like a panel. `:color` is a palette keyword (`:blue :orange :violet :green :sand :red :slate`, see `src/blog/scene.clj`) or a CSS colour. `:details` is Markdown shown in a dialog when the mesh is clicked.
+- **Meshes** are the solid objects in the scene. `:label` is the text shown above the mesh; a mesh without one has no label. `:at [x z]` is the centre, `:size [width height depth]`, `:shape` is `:box` (default), `:cylinder`, `:svg`, or a grid, region, collection or table, described below. An `:svg` mesh extrudes the SVG file named by `:src` (next to `index.md`), each filled path in its own colour, fitted inside `:size`. A path drawn over earlier ones stands taller, so a background shape becomes a lower plate. Its `:tilt` lays it `:flat` (default, extruded upward) or stands it `:upright-left` or `:upright-right`, like a panel. `:color` is a palette keyword (`:blue :orange :violet :green :sand :red :slate`, see `src/blog/scene.clj`) or a CSS colour. `:details` is Markdown shown in a dialog when the mesh is clicked; a mesh without it can't be clicked.
+- **Grids** are tables of coloured cells, for drawing rows and columns without their values. Their `:shape` is `:grid`. `:cells` is a vector of rows from back to front, each a vector of colours from left to right. Every row has the same length. A `nil` cell is a low, pale tile, for a value that's missing or filtered out. Cells divide `:size` evenly, and `:color` is the colour of the base under them.
+
+  ```clojure
+  {:id :kept :label "Keep rows" :shape :grid :at [0 0] :size [1.5 0.3 1.5]
+   :cells [[:blue :blue :blue]
+           [nil   nil   nil]
+           [:blue :blue :blue]]}
+  ```
+- **Regions** are tinted areas of the ground that other meshes stand on, for showing what belongs together. Their `:shape` is `:region`. Unlike other meshes, `:at [x z]` is the top left corner, and `:size` is `[width height]`, so a region covers `x` to `x + width` and `z` to `z + height`. Regions can overlap, and their colours mix where they do. The label sits outside the top left corner, or the bottom left one with `:label-side :front`. Regions take no `:details`, and can't be entries or payloads.
+
+  ```clojure
+  {:id :cluster :label "Cluster" :shape :region :at [4 -4.5] :size [8 9] :color :orange}
+  ```
+- **Collections** are meshes that hold other meshes, for drawing data structures. Their `:shape` is `:seq` or `:map`. A `:seq` is a row of boxes from left to right, with an entry in each. A `:map` is a table with a row for each entry, from back to front. Keys are in the left column and values in the right one, which has a fainter tint. `:entries` is a vector of one or more entries, or of `[key value]` pairs of them for a `:map`. An entry that's a keyword, string, number or other single value is drawn as text, the way Clojure prints it. Any other entry is a mesh, written as usual but without `:id`, `:at` or `:details`, and can be a collection itself. `:size` defaults to `[0.5 0.3 0.5]` for a mesh that isn't a collection. A collection takes no `:size`, because it fits its entries, and its label sits above its back edge. `:color` is the colour of the boxes.
+
+  ```clojure
+  {:id :cities :label "Vector of maps" :shape :seq :at [0 0] :color :green
+   :entries [{:shape :map :color :blue
+              :entries [[:name "Lisbon"]
+                        [:population 545923]
+                        [:districts {:shape :seq :color :orange
+                                     :entries [{:color :sand} {:shape :cylinder :color :sand}]}]]}]}
+  ```
+- **Tables** show rows of values under the names of their columns. Their `:shape` is `:table`. `:columns` is a vector of strings, and `:rows` is a vector of rows from back to front, each with a value for every column. Values are drawn the way Clojure prints them, except for `nil`, which is a grey `null`. A table takes no `:size`, because it fits its text, and its label sits above its back edge. `:color` is the colour of the boxes.
+
+  ```clojure
+  {:id :df :label "DataFrame" :shape :table :at [0 4] :color :orange
+   :columns ["name" "population" "country"]
+   :rows [["Lisbon" 545923 "PT"]
+          ["Tokyo" 37194000 nil]]}
+  ```
 - **Edges** run along the ground in an L shape from `:from` to `:to`, which must be meshes in the same section or an earlier one. `:color` is the colour of the track, and `:lane` shifts an edge sideways to separate parallel ones.
-- **Payloads** travel along an edge from `:from` to `:to`. They move on the edges a section adds, and on every edge from the section that adds the last edges onward. An edge's `:payload` is the mesh that travels, written like any other mesh but without `:id`, `:at` or `:details`. It defaults to a small cube (`:size [0.3 0.3 0.3]`) in the edge's colour. `:payload false` leaves only the track. The edge's `:speed` is how far payloads move each second, in grid units (default 0.72).
+- **Payloads** travel along an edge from `:from` to `:to`. An edge has none unless it sets `:payload` to the mesh that travels, written like any other mesh but without `:id`, `:at` or `:details`. `:size` defaults to `[0.3 0.3 0.3]` and `:color` to the edge's, so `:payload {}` is a small cube. The edge's `:speed` is how far payloads move each second, in grid units (default 0.72). Payloads move on the edges a section adds, and on every edge from the section that adds the last edges onward.
 - **Panels** show a code block inside the scene. Tag the code fence with `:panel` and an id, and place it with options on the same fence: `:at [x y z]` is the panel's centre, `:width` its width (default 6; the height follows the content), and `:tilt` is `facing` (square to the camera, the default), `upright` (standing, turned toward the camera), `upright-left` or `upright-right` (standing along the grid lines, like the left or right side of a box) or `flat`. The camera sees the left sides of boxes most directly, so `upright-left` is the orientation for text, both on panels and on SVG meshes. Write the id and the tilt without a colon, as in `:panel plan :tilt upright-left`, because a keyword after an option reads as a flag of its own.
+
+### Animation
+
+`:frames` in a `clojure :scene` fence moves, turns and resizes meshes, or changes the data they show, in a loop while the reader is in that section:
+
+```clojure
+{:meshes [{:id :task :at [0 0] :size [0.8 0.8 0.8] :color :orange}
+          {:id :worker :label "Worker" :at [5 0] :size [1.6 1.2 1.6] :color :blue}]
+ :frames [{:task {:at [3.4 0]}}
+          {:task {:scale 0} :worker {:scale 1.2}}
+          {:task {:at [0 0]} :worker {:scale 1}}]
+ :transition 0.8
+ :pause 0.5}
+```
+
+- `:frames` is a vector of maps from mesh ids to what changes. The meshes can be from this section or an earlier one.
+  - `:at [x z]` moves the mesh. It's the mesh's centre, or a region's top left corner. A mesh with edges can't move, because its edges stay in place.
+  - `:turn` is how many degrees the mesh is turned anticlockwise, seen from above, from how it's defined. Meshes turn the shorter way round, so a full spin is made of steps under 180 degrees, as in `[{:fan {:turn 120}} {:fan {:turn 240}}]`.
+  - `:scale` multiplies the mesh's size. `0` hides it.
+  - `:hide` takes parts out of a collection or table, which closes up around them; see below.
+- The loop starts from the scene as it's defined, takes each frame in turn, and then returns to the start. Anything a frame leaves out stays as it was in the frame before.
+- `:transition` is how many seconds it takes to reach each frame, and to return to the start (default 1).
+- `:pause` is how many seconds each frame stays before the next transition (default 0). The loop begins with a pause at the start.
+- `:ease` is `:smooth` (default), which slows down at each frame, or `:linear`, which keeps a constant speed, for continuous movement such as spinning.
+
+`:hide` is a vector of the fields and positions to leave out. A field is a key of a `:map`, a key of every map in a `:seq`, or the name of a `:table`'s column. A position is the number of an entry in a `:seq` or a row in a `:table`, counting from 0. Each `:hide` replaces the one before, so `[]` shows everything. To add something in a frame, define the mesh with it and hide it there:
+
+```clojure
+{:meshes [{:id :cities :shape :table :at [0 0] :color :orange
+           :columns ["name" "population" "megacity"]
+           :rows [["Tokyo" 37194000 true]
+                  ["Lisbon" 545923 false]]
+           :hide ["megacity"]}]
+ :frames [{:cities {:hide []}}                ; add the column
+          {:cities {:hide [1]}}               ; remove Lisbon
+          {:cities {:hide [1 "megacity"]}}]}  ; remove the column
+```
+
+A mesh grows and shrinks at its right and front sides. Like `:at`, `:hide` can't change in a frame if the mesh has edges.
+
+When the reader moves on, the meshes go back to how they're defined. Shots make room for everywhere the meshes they focus on move or grow to in that section. To run loops with different timings in one section, give each its own `clojure :scene` fence. Two fences in a section can't change the same mesh.
 
 ### Code fences
 
@@ -101,7 +173,7 @@ A `clojure :scene` fence holds a map of `:meshes` and `:edges`. Both kinds of fe
 | ` ```output ` | Hand-written output for the fence directly above it, labelled *illustrative*. |
 | ` ```output :edn ` | The same, as an EDN value such as `{:kind :dataframe :columns […] :rows […]}`. |
 | ` ```clojure :shot ` | Starts a section; see above. |
-| ` ```clojure :scene ` | Adds meshes and edges to the scene in this section; see above. |
+| ` ```clojure :scene ` | Adds meshes, edges and animation to the scene in this section; see above. |
 
 Options after the language are read as EDN: a keyword followed by a value is an option, and a bare keyword is a flag. `:title "deps.edn"` replaces the language label in the block's header. Options that aren't valid EDN fail the build.
 
