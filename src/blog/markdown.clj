@@ -147,6 +147,61 @@
      [:div {:class "c-tabs__panel" :role "tabpanel"} (render-code-node node)])])
 
 ;; ---------------------------------------------------------------------------
+;; footnotes: numbered through the whole post, shown at the end of each section
+;; that cites them, so a section has its notes when it's presented on its own
+
+(defn- footnote-ref? [node] (= :footnote-ref (:type node)))
+
+(defn- check-footnotes
+  "Warns about citations in the parsed document that have no footnote to show."
+  [{:keys [content footnotes]}]
+  (let [nodes     (tree-seq #(not (#{:code :monospace} (:type %))) :content {:content content})
+        defined   (set (map :ref footnotes))
+        undefined (concat (mapcat #(map second (re-seq #"\[\^([^\]\s]+)\]" (:text % ""))) nodes)
+                          (keep #(when (and (footnote-ref? %) (not (defined (:ref %)))) (:label %)) nodes))]
+    (doseq [label (distinct undefined)]
+      (warn! (str "[^" label "] has no footnote. Define it on a line of its own: `[^" label "]: …`")))
+    (when (some footnote-ref? (tree-seq :content :content {:content footnotes}))
+      (warn! "A footnote cites another footnote, which isn't supported."))))
+
+(defn- add-footnotes
+  "Ends the `nodes` of section number `section` with the footnotes they cite.
+  `footnotes` maps each citation's :ref to its footnote."
+  [section footnotes nodes]
+  (let [id    #(str (inc section) "-" (inc %))
+        cited (volatile! (sorted-set))
+        nodes (walk/prewalk
+               (fn [node]
+                 (if (and (map? node) (footnote-ref? node))
+                   (let [ref    (:ref node)
+                         first? (not (contains? @cited ref))]
+                     (vswap! cited conj ref)
+                     (assoc node ::id (id ref) ::first? first?))
+                   node))
+               nodes)
+        notes (for [ref @cited :when (footnotes ref)]
+                (assoc (footnotes ref) ::id (id ref)))]
+    (cond-> nodes
+      (seq notes) (conj {:type ::footnotes :content (vec notes)}))))
+
+(defn- render-footnote-ref
+  "The number that links to a footnote. Only the first one in a section for
+  each footnote has an id, which the footnote links back to."
+  [_ {::keys [id first?] :keys [ref]}]
+  [:sup {:class "c-footnote-ref"}
+   [:a {:href (str "#note-" id) :id (when first? (str "cite-" id)) :role "doc-noteref"} (inc ref)]])
+
+(defn- render-footnote [ctx {::keys [id] :keys [ref] :as node}]
+  (conj (md/into-hiccup [:li {:id (str "note-" id) :value (inc ref)}] ctx node)
+        " "
+        ;; U+FE0E keeps the arrow from being drawn as an emoji
+        [:a {:class "c-footnotes__back" :href (str "#cite-" id) :role "doc-backlink" :aria-label "Back to the text"}
+         "↩\uFE0E"]))
+
+(defn- render-footnotes [ctx node]
+  [:aside {:class "c-footnotes" :aria-label "Footnotes"} (md/into-hiccup [:ol] ctx node)])
+
+;; ---------------------------------------------------------------------------
 ;; headings, raw HTML, the whole document
 
 (defn- slugify [s]
@@ -205,21 +260,27 @@
 (def ^:private renderers
   (update-vals
    (assoc md/default-hiccup-renderers
-          :code        (fn [_ node] (render-code-node node))
-          ::tabs       (fn [_ node] (render-tabs node))
-          :heading     heading
-          :html-block  (fn [_ node] (h/raw (node-text node)))
-          :html-inline (fn [_ node] (h/raw (node-text node)))
-          :doc         (fn [ctx node] (md/into-hiccup [:<>] ctx node)))
+          :code         (fn [_ node] (render-code-node node))
+          ::tabs        (fn [_ node] (render-tabs node))
+          :heading      heading
+          :footnote-ref render-footnote-ref
+          :footnote     render-footnote
+          ::footnotes   render-footnotes
+          :html-block   (fn [_ node] (h/raw (node-text node)))
+          :html-inline  (fn [_ node] (h/raw (node-text node)))
+          :doc          (fn [ctx node] (md/into-hiccup [:<>] ctx node)))
    report-node-errors))
 
 (defn- ->hiccup [nodes]
   (unfragment (md/->hiccup renderers {:type :doc :content nodes})))
 
 (defn render
-  "Markdown to a seq of Hiccup elements."
+  "Markdown to a seq of Hiccup elements. Footnotes aren't supported."
   [markdown]
-  (->hiccup (:content (preprocess markdown))))
+  (let [{:keys [content footnotes]} (preprocess markdown)]
+    (when (seq footnotes)
+      (warn! "Footnotes only work in the text of a post, not in a mesh's :details or the :outdated banner."))
+    (->hiccup content)))
 
 (defn- fence?
   "Whether `node` is a code fence with the flag `flag`, such as :shot."
@@ -261,15 +322,20 @@
   "Splits a post at its top-level ```clojure :shot fences. Returns
   [{:shot opts-or-nil :scene [map …] :panels [panel …] :content hiccup} …],
   where :scene holds the section's ```clojure :scene fences and :panels its code
-  blocks tagged :panel. The first section holds whatever comes before the
-  first shot."
+  blocks tagged :panel. :content ends with the footnotes the section cites. The
+  first section holds whatever comes before the first shot."
   [markdown]
-  (->> (:content (preprocess markdown))
-       (reduce (fn [acc node]
-                 (cond
-                   (fence? :shot node)  (conj acc {:shot (edn/read-string (::source node)) :scene [] :nodes []})
-                   (fence? :scene node) (update-in acc [(dec (count acc)) :scene] conj (read-scene node))
-                   :else                 (update-in acc [(dec (count acc)) :nodes] conj node)))
-               [{:shot nil :scene [] :nodes []}])
-       (mapv (fn [{:keys [shot scene nodes]}]
-               {:shot shot :scene scene :panels (vec (panels nodes)) :content (->hiccup nodes)}))))
+  (let [ast       (preprocess markdown)
+        footnotes (into {} (map (juxt :ref identity)) (:footnotes ast))]
+    (check-footnotes ast)
+    (->> (:content ast)
+         (reduce (fn [acc node]
+                   (cond
+                     (fence? :shot node)  (conj acc {:shot (edn/read-string (::source node)) :scene [] :nodes []})
+                     (fence? :scene node) (update-in acc [(dec (count acc)) :scene] conj (read-scene node))
+                     :else                 (update-in acc [(dec (count acc)) :nodes] conj node)))
+                 [{:shot nil :scene [] :nodes []}])
+         (map-indexed (fn [i {:keys [shot scene nodes]}]
+                        {:shot shot :scene scene :panels (vec (panels nodes))
+                         :content (->hiccup (add-footnotes i footnotes nodes))}))
+         vec)))

@@ -42,6 +42,10 @@ Alternatives considered:
 - **SDF text.** troika-three-text renders sharp text inside WebGL and suits panels that bend, fade or sit at steep angles. It adds a font file and a worker, and needs care to share one copy of Three.js without a bundler.
 - **Outputs as objects.** A captured DataFrame could become a grid mesh and a physical plan a stack of operator slabs. This suits Clark but needs a renderer per output type. It is the most promising next experiment.
 
+## Footnotes
+
+A section's footnotes are at the end of its card, in smaller text. The card is the unit the reader sees, and in Present mode it's the only text on the screen, so a note has to be in the card that cites it. Collecting the notes at the end of the post would put them out of reach in Present mode, and following a link to one would move the camera away from the shot the reader was looking at. Notes in the margin would cover the scene and have no room on narrow screens. Notes that pop up over the text need JavaScript or extra interaction to read. The cost is that in a long section the note is some distance from its number, so each links to the other.
+
 ## Layout and fallbacks
 
 On wide screens the text takes about 40% of the width, up to a comfortable line length, and the shot is framed in whatever space it leaves; with the text at the bottom, the shot is framed in the top 60%. On narrow screens the scene is pinned to the top 45% of the screen and the text scrolls beneath it. Without JavaScript or WebGL the page is a single column of text with the code inline, and panels keep a copy in the text for screen readers. With reduced motion the camera cuts instead of moving and nothing animates.
