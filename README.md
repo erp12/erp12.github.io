@@ -161,6 +161,18 @@ A mesh grows and shrinks at its right and front sides. Like `:at`, `:hide` can't
 
 When the reader moves on, the meshes go back to how they're defined. Shots make room for everywhere the meshes they focus on move or grow to in that section. To run loops with different timings in one section, give each its own `clojure :scene` fence. Two fences in a section can't change the same mesh.
 
+### Footnotes
+
+```markdown
+Spark runs the plan lazily.[^lazy] Clark never runs it locally.^[A short note can be written in place.]
+
+[^lazy]: Nothing is read until an action such as `show` or `collect`.
+```
+
+A footnote is shown in small text at the end of the section that cites it, so it's also there in Present mode. Cite it with a label, as in `[^lazy]`, and define the label on a line of its own anywhere in the post, or write the note in place with `^[…]`. Numbers run through the whole post in the order the notes are first cited. A footnote cited in several sections keeps its number and is shown in each of them.
+
+A footnote is one paragraph and can't cite another footnote. Footnotes work in the post's text, including headings, lists, quotes and tables, but not in a mesh's `:details` or in `:outdated`. The build warns about a label that isn't defined.
+
 ### Code fences
 
 | Fence | Behaviour |

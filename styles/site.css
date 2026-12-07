@@ -198,6 +198,30 @@
 }
 :is(h1, h2, h3, h4):hover > .c-anchor { opacity: 1; }
 
+/* footnotes, at the end of each section that cites them */
+.c-footnote-ref { font-size: 0.68em; font-variant-numeric: lining-nums; line-height: 0; }
+.c-footnote-ref + .c-footnote-ref { margin-left: 0.25em; }
+.prose :is(.c-footnote-ref a, .c-footnotes__back) {
+  padding: 0.3em 0.08em;
+  color: var(--accent-ink);
+  text-decoration: none;
+}
+.c-footnotes {
+  margin-top: 1.8rem;
+  padding-top: 0.8rem;
+  border-top: 1px solid var(--rule);
+  font-size: 0.92rem;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+.c-footnotes ol { margin: 0; }
+.c-footnotes li { margin: 0.3em 0; }
+.c-footnotes p { display: inline; }
+/* Following a link to or from a footnote puts it mid-screen, with the text
+   around it in view and clear of the scene on narrow screens. */
+.c-footnotes li, .c-footnote-ref a { scroll-margin-top: 50vh; }
+.c-footnotes li:target, .c-footnote-ref a:target, .c-footnote-ref a:hover, .c-footnotes__back:hover { background: var(--accent-soft); }
+
 /* 5. Components ------------------------------------------------------------- */
 
 @layer components {

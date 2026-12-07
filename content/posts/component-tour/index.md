@@ -13,7 +13,9 @@
            :details "Clark in your REPL. It builds an **unresolved logical plan** as Clojure data and sends it to the server. Nothing runs locally."}]}
 ```
 
-This post shows every building block the blog has, so it doubles as a reference while writing. It's written in plain Markdown, and its scene is described in `clojure :scene` fences along the way. *The Clark calls are placeholders* (a stand-in `clark` namespace). Swap in the real API before treating any of it as documentation.
+This post shows every building block the blog has, so it doubles as a reference while writing.[^reference] It's written in plain Markdown, and its scene is described in `clojure :scene` fences along the way. *The Clark calls are placeholders* (a stand-in `clark` namespace). Swap in the real API before treating any of it as documentation.
+
+[^reference]: Footnotes like this one are shown at the end of the section that cites them. The README describes every building block in more detail.
 
 ```clojure :shot
 {:focus [:client] :text :left}
@@ -21,7 +23,7 @@ This post shows every building block the blog has, so it doubles as a reference 
 
 ## Static code
 
-A plain fence is highlighted at build time and never executed. Use it for illustrative snippets, pseudo-code and fragments that wouldn't compile on their own:
+A plain fence is highlighted at build time and never executed.^[A short footnote can be written in place, as `^[…]`. A longer one can be cited as `[^label]` and defined on a line of its own.] Use it for illustrative snippets, pseudo-code and fragments that wouldn't compile on their own:
 
 ```clojure
 ;; Illustrative only: a fragment, so it isn't run.
