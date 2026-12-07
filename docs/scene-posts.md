@@ -24,7 +24,7 @@ A table of values is drawn like a map turned on its side: the names of its colum
 
 ## Animation
 
-Meshes move in loops of keyframes, each a set of changes to the position, rotation, scale, contents and highlighted fields of some meshes. The frames belong to a section and not to each mesh, because an animation that explains something usually involves several meshes. One list of frames reads as a sequence of events and keeps the meshes in step, where a list for each mesh would have to be kept aligned by hand. It also lets a section animate meshes that an earlier one introduced. The cost is that only meshes with ids can be animated, so the entries of a collection can only change through the collection.
+Meshes move in loops of keyframes, each a set of changes to the position, rotation, scale and contents of some meshes. The frames belong to a section and not to each mesh, because an animation that explains something usually involves several meshes. One list of frames reads as a sequence of events and keeps the meshes in step, where a list for each mesh would have to be kept aligned by hand. It also lets a section animate meshes that an earlier one introduced. The cost is that only meshes with ids can be animated, so the entries of a collection can only change through the collection.
 
 A loop starts and ends at the scene as the author defined it. That gives every animated mesh a place to appear, to return to when the reader moves on, and to stay with reduced motion. Frames are limited to changes that can be drawn at every moment in between without rebuilding a mesh.
 

@@ -51,13 +51,15 @@
   the file's URL. The :at of the result is its centre. `what` names the mesh in
   errors."
   [{:keys [dir path url] :as post} what
-   {:keys [shape at src tilt size entries cells columns rows details label-side] :or {shape :box} :as mesh}]
+   {:keys [shape at src tilt size entries cells columns rows details label-side sign] :or {shape :box} :as mesh}]
   (let [fail! #(throw (ex-info (str path ": " what " " %) {:mesh mesh}))
         entry #(resolve-entry post (str %1 " of " what) %2)]
     (when-not (shapes shape)
       (fail! (str "has :shape " (pr-str shape) ", but :shape is one of " (str/join ", " (sort shapes)))))
     (when (and entries (not (collections shape)))
       (fail! (str "has :entries, which only " (str/join " and " (sort collections)) " meshes take")))
+    (when-not (or (nil? sign) (and (= :box shape) (string? sign) (not (str/blank? sign))))
+      (fail! (str "has :sign " (pr-str sign) ", but :sign is text for the front of a :box")))
     (case shape
       :svg
       (do (when-not (and (string? src) (fs/exists? (fs/path dir src)))
@@ -132,7 +134,7 @@
       (fail! "is a :region, which can't be an entry")
 
       :else
-      (if-let [ks (seq (filter entry [:id :at :details :scale :hide :highlight]))]
+      (if-let [ks (seq (filter entry [:id :at :details :scale :hide]))]
         (fail! (str "has " (str/join ", " ks) ", which entries don't take"))
         (resolve-mesh post what (default-size [0.5 0.3 0.5] entry))))))
 
@@ -147,7 +149,7 @@
                   "{:shape :cylinder :size [0.4 0.2 0.4]}, or false for none")))
     (when (and payload (= :region (:shape payload)))
       (fail! "has a :region as its :payload, which payloads can't be"))
-    (when-let [ks (and payload (seq (filter payload [:id :at :details :scale :hide :highlight])))]
+    (when-let [ks (and payload (seq (filter payload [:id :at :details :scale :hide])))]
       (fail! (str "has a :payload with " (str/join ", " ks) ", which payloads don't take")))
     (when-not (and (number? speed) (pos? speed))
       (fail! (str "has :speed " (pr-str speed) ", but :speed is a positive number")))
@@ -192,48 +194,27 @@
       :table [(for [c columns] (show (pr-str (:text c)))) (cons 1 (map show positions)) []]
       [])))
 
-(defn- highlighted
-  "The colour of each entry of a resolved :map, or nil for an entry that
-  `highlight`, a map from fields to colours, leaves out. Any other mesh gives [].
-  Calls `fail!` with the problem if `highlight` isn't valid."
-  [fail! {:keys [shape entries] :as mesh} highlight]
-  (let [colors (when (map? highlight) (update-keys highlight pr-str))]
-    (cond
-      (nil? highlight) nil
-      (not= :map shape)
-      (fail! "has :highlight, which only :map meshes take")
-      (not (and colors (every? (set (fields mesh)) (keys colors))))
-      (fail! (str "has :highlight " (pr-str highlight) ", but :highlight is a map from any of "
-                  (str/join ", " (fields mesh)) " to colours")))
-    (if (= :map shape)
-      (vec (for [[k] entries] (some-> (get colors (:text k)) color)))
-      [])))
-
 (def ^:private patch-keys
   "What a frame can change about a mesh: a check for each value, and what it
   should be."
-  {:at        [point? "[x z]"]
-   :turn      [number? "a number of degrees"]
-   :scale     [#(and (number? %) (not (neg? %))) "a number that isn't negative"]
-   :hide      [sequential? "a vector of fields and positions"]
-   :highlight [map? "a map from fields to colours"]})
+  {:at    [point? "[x z]"]
+   :turn  [number? "a number of degrees"]
+   :scale [#(and (number? %) (not (neg? %))) "a number that isn't negative"]
+   :hide  [sequential? "a vector of fields and positions"]})
 
 (defn- resolve-loop
   "Checks the :frames of a scene fence and turns them into
   {:transition :pause :ease :poses {id [pose …]}}. Each mesh they patch has a pose for the
-  scene as written and one for each frame, with all of :at, :turn, :scale,
-  :shown and :highlight. `meshes` and `edges` are those defined so far, with the meshes resolved."
+  scene as written and one for each frame, with all of :at, :turn, :scale and
+  :shown. `meshes` and `edges` are those defined so far, with the meshes resolved."
   [{:keys [path]} meshes edges {:keys [frames transition pause ease] :or {transition 1 pause 0 ease :smooth}}]
   (let [fail!   #(throw (ex-info (str path ": " %) {:frames frames}))
         by-id   (into {} (map (juxt :id identity)) meshes)
         joined? (into #{} (mapcat (juxt :from :to)) edges)
-        change  (fn [id {:keys [at hide highlight] :as patch}]
-                  (let [mesh  (by-id id)
-                        fail! #(fail! (str "in a frame, " id " " %))]
-                    (cond-> (dissoc patch :hide)
-                      at        (assoc :at (centre mesh at))
-                      hide      (assoc :shown (shown fail! mesh hide))
-                      highlight (assoc :highlight (highlighted fail! mesh highlight)))))]
+        change  (fn [id {:keys [at hide] :as patch}]
+                  (cond-> (dissoc patch :hide)
+                    at   (assoc :at (centre (by-id id) at))
+                    hide (assoc :shown (shown #(fail! (str "in a frame, " id " " %)) (by-id id) hide))))]
     (when-not (and (vector? frames) (seq frames)
                    (every? #(and (map? %) (every? map? (vals %))) frames))
       (fail! (str ":frames is a vector of maps from mesh ids to what changes, such as [{:client {:at [3 0]}}], not "
@@ -258,7 +239,7 @@
      :ease  ease
      :poses (into {} (for [id (distinct (mapcat keys frames))]
                        [id (vec (reductions merge
-                                            (merge {:turn 0} (select-keys (by-id id) [:at :scale :shown :highlight]))
+                                            (merge {:turn 0} (select-keys (by-id id) [:at :scale :shown]))
                                             (map #(change id (id %)) frames)))]))}))
 
 (defn world
@@ -292,16 +273,12 @@
                                (:defined w) (concat meshes panels))
                mesh? (into (set (map :id (:meshes w))) (map :id meshes))
                meshes (mapv #(let [what (str "scene mesh " (:id %))
-                                   mesh (resolve-mesh post what (assoc % :step step))
+                                   mesh (resolve-mesh post what (merge {:scale 1} % {:step step}))
                                    fail! (fn [problem] (fail! (str what " " problem) {:mesh mesh}))
-                                   scale (:scale mesh 1)
                                    [valid? expected] (patch-keys :scale)]
-                               (when-not (valid? scale)
-                                 (fail! (str "has :scale " (pr-str scale) ", but :scale is " expected)))
-                               (assoc mesh
-                                      :scale scale
-                                      :shown (shown fail! mesh (:hide mesh))
-                                      :highlight (highlighted fail! mesh (:highlight mesh))))
+                               (when-not (valid? (:scale mesh))
+                                 (fail! (str "has :scale " (pr-str (:scale mesh)) ", but :scale is " expected)))
+                               (assoc mesh :shown (shown fail! mesh (:hide mesh))))
                             meshes)
                loops (mapv #(resolve-loop post (concat (:meshes w) meshes) (concat (:edges w) edges) %)
                            (filter :frames scene))]
@@ -320,13 +297,14 @@
      {:meshes [] :edges [] :loops [] :panels [] :defined {}}
      (map-indexed vector sections))))
 
-(defn- mesh-data [{:keys [label size shape src tilt entries cells columns rows text muted label-side] :as mesh}]
+(defn- mesh-data [{:keys [label size shape src tilt entries cells columns rows text muted label-side sign] :as mesh}]
   (cond-> {:label label :size size :shape (name (or shape :box)) :color (color (:color mesh))}
     src        (assoc :src src :tilt (name (or tilt :flat)))
     cells      (assoc :cells (for [row cells] (map #(some-> % color) row)))
     columns    (assoc :columns (map mesh-data columns) :rows (for [row rows] (map mesh-data row)))
     text       (assoc :text text :muted muted)
     label-side (assoc :labelSide (name label-side))
+    sign       (assoc :sign sign)
     entries    (assoc :entries (for [e entries] (if (vector? e) (map mesh-data e) (mesh-data e))))))
 
 (defn- details? [mesh] (not (str/blank? (:details mesh))))
@@ -334,7 +312,7 @@
 (defn- world-data [{:keys [meshes edges loops panels]}]
   {:meshes (for [{:keys [id at step] :as mesh} meshes]
              (assoc (mesh-data mesh) :id (name id) :at at :step step :scale (:scale mesh) :shown (:shown mesh)
-                    :highlight (:highlight mesh) :details (details? mesh)))
+                    :details (details? mesh)))
    :edges  (for [{:keys [from to step lane payload speed] :as e} edges]
              {:from (name from) :to (name to) :step step :lane (or lane 0) :color (color (:color e))
               :payload (some-> payload mesh-data) :speed speed})

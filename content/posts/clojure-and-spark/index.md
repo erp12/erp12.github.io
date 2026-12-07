@@ -168,64 +168,76 @@ cities
 ```
 
 ```clojure :shot
-{:focus [:contract :city :country :lake :density] :text :left :zoom 1.2}
+{:focus [:function :city-pop :city-density] :text :left :zoom 0.85}
 ```
 
 ```clojure :scene
-{:meshes [;; the function, behind doors
-          {:id :density :label "density" :shape :region :label-side :front :at [18.6 -5.5] :size [4.6 8.9] :color :sand}
-          {:id :back-wall :at [18.6 -3.5] :size [0.34 0.9 4] :color :sand}
-          {:id :front-wall :at [18.6 2.45] :size [0.34 0.9 1.9] :color :sand}
-          {:id :back-door :at [18.6 -0.75] :size [0.16 0.8 1.5] :color :slate}
-          {:id :front-door :at [18.6 0.75] :size [0.16 0.8 1.5] :color :slate}
-          ;; what it requires, with a slot for each field
-          {:id :contract :label "density requires" :shape :map :at [16.3 -4] :color :sand
-           :entries [[pop {:size [1.71 0.001 0.7] :color "#fffdf6"}]
-                     [area {:size [1.71 0.001 0.7] :color "#fffdf6"}]]
-           :highlight {pop :red area :green}}
-          {:id :city :label "City" :shape :map :at [21 -2.9] :color :blue
-           :entries [[pop 545923] [airport "LIS"] [area 100]]
-           :highlight {pop :green area :green}}
-          {:id :country :label "Country" :shape :map :at [21 1.4] :color :violet
-           :entries [[capital "Lisbon"] [area 92000] [pop 10600000]]
-           :highlight {pop :green area :green}}
-          {:id :lake :label "Lake" :shape :map :at [16.3 0] :color :slate
-           :entries [[area 580] [depth 310]]
-           :highlight {area :green}}
-          ;; the values that fill the slots
-          {:id :city-pop :shape :seq :at [17.11 -0.92] :color :green :scale 0 :entries [545923]}
-          {:id :city-area :shape :seq :at [16.84 0.92] :color :green :scale 0 :entries [100]}
-          {:id :country-pop :shape :seq :at [17.11 0.92] :color :green :scale 0 :entries [10600000]}
-          {:id :country-area :shape :seq :at [16.84 0] :color :green :scale 0 :entries [92000]}
-          {:id :lake-area :shape :seq :at [16.84 -3.47] :color :green :scale 1.15 :entries [580]}]
+{:meshes [;; a function with a slot for each column it needs, and a sign over it that shows whether it's filled
+          {:id :function :label "density" :at [19 -1.5] :size [5 1.3 3] :color :violet
+           :details "In Clojure, `(defn density [{:keys [pop area]}] (/ pop area))`.\n\nIn Spark, `def density(df: DataFrame) = df.select(($\"pop\" / $\"area\").as(\"density\"))`."}
+          {:id :pop-slot :at [17.9 0.06] :size [1.95 0.24 0.12] :color "#1d1830"}
+          {:id :area-slot :at [20.1 0.06] :size [1.95 0.24 0.12] :color "#1d1830"}
+          {:id :pop-sign :sign "pop" :at [17.9 0.02] :size [1.95 1.1 0.04] :color "#4d3f78"}
+          {:id :area-sign :sign "area" :at [20.1 0.02] :size [1.95 1.1 0.04] :color "#4d3f78"}
+          {:id :pop-filled :sign "pop" :at [17.9 0.04] :size [1.95 1.1 0.04] :color :green}
+          {:id :area-filled :sign "area" :at [20.1 0.04] :size [1.95 1.1 0.04] :color :green}
+          {:id :pop-missing :sign "pop" :at [17.9 0.04] :size [1.95 1.1 0.04] :color :red :scale 0}
+          ;; relations on a belt that runs past it
+          {:id :belt :shape :region :at [8 2.7] :size [22 3.4] :color :slate}
+          {:id :cities :shape :table :at [19 4.4] :color :blue
+           :columns ["city" "pop" "area"]
+           :rows [["Lisbon" 545923 100]
+                  ["Porto" 231962 41]]}
+          {:id :lakes :shape :table :at [12.4 4.4] :color :blue
+           :columns ["lake" "area" "depth"]
+           :rows [["Geneva" 580 310]
+                  ["Garda" 370 346]]}
+          {:id :countries :shape :table :at [25.6 4.4] :color :blue
+           :columns ["pop" "country" "area"]
+           :rows [[10600000 "Portugal" 92000]
+                  [48600000 "Spain" 506000]]}
+          ;; the columns that go into the slots
+          {:id :city-pop :shape :table :at [17.9 -1.5] :color :green :columns ["pop"] :rows [[545923] [231962]]}
+          {:id :city-area :shape :table :at [20.1 -1.5] :color :green :columns ["area"] :rows [[100] [41]]}
+          {:id :lake-area :shape :table :at [19.27 4.4] :color :green :columns ["area"] :rows [[580] [370]] :scale 0}
+          {:id :country-pop :shape :table :at [17.2 4.4] :color :green :columns ["pop"] :rows [[10600000] [48600000]] :scale 0}
+          {:id :country-area :shape :table :at [20.98 4.4] :color :green :columns ["area"] :rows [[92000] [506000]] :scale 0}
+          ;; and what comes out of the back
+          {:id :city-density :shape :table :at [19 -6.4] :color :violet :columns ["density"] :rows [[5459] [5658]]}
+          {:id :country-density :shape :table :at [19 -1.5] :color :violet :columns ["density"] :rows [[115] [96]]}]
  :frames [{}
-          ;; the lake left a slot empty, so the doors are shut and it's thrown back
-          {:lake {:at [17.4 0]}}
-          {:lake {:at [16.3 4.2] :turn 30}}
-          {:lake {:scale 0} :lake-area {:scale 0} :city {:scale 0} :country {:scale 0} :contract {:highlight {}}}
-          {:lake {:at [16.3 4.2] :turn 0 :highlight {}} :lake-area {:at [16.93 -0.46]}
-           :city {:at [16.3 4.2] :highlight {}} :country {:at [16.3 4.2] :highlight {}}}
-          ;; the city fills both slots, so the doors open
-          {:city {:scale 1}}
-          {:city {:at [16.3 0]}}
-          {:city {:highlight {pop :green area :green}} :city-pop {:scale 1} :city-area {:scale 1}}
-          {:city-pop {:at [16.84 -4.53] :scale 1.15} :city-area {:at [16.84 -3.47] :scale 1.15} :contract {:highlight {pop :green area :green}}}
-          {:back-door {:at [18.6 -2.3]} :front-door {:at [18.6 2.3]} :country {:scale 1}}
-          {:city {:at [21 0]}}
-          {:city {:at [21 -2.9]} :city-pop {:scale 0} :city-area {:scale 0} :contract {:highlight {}}
-           :back-door {:at [18.6 -0.75]} :front-door {:at [18.6 0.75]} :country {:at [16.3 0]}}
-          ;; so does the country
-          {:country {:highlight {pop :green area :green}} :country-pop {:scale 1} :country-area {:scale 1}}
-          {:country-pop {:at [16.84 -4.53] :scale 1.15} :country-area {:at [16.84 -3.47] :scale 1.15} :contract {:highlight {pop :green area :green}}}
-          {:back-door {:at [18.6 -2.3]} :front-door {:at [18.6 2.3]} :lake {:scale 1}}
-          {:country {:at [21 0]}}
-          {:country {:at [21 1.4]} :country-pop {:scale 0} :country-area {:scale 0} :contract {:highlight {}}
-           :back-door {:at [18.6 -0.75]} :front-door {:at [18.6 0.75]} :lake {:at [16.3 0]}}
-          ;; the lake has no pop
-          {:lake {:highlight {area :green}} :lake-area {:scale 1}}
-          {:lake-area {:at [16.84 -3.47] :scale 1.15} :contract {:highlight {area :green}}}]
+          ;; lakes have an area but no pop, so nothing comes out
+          {:cities {:at [25.6 4.4]} :lakes {:at [19 4.4]} :countries {:at [29 4.4] :scale 0}
+           :pop-filled {:scale 0} :area-filled {:scale 0}
+           :city-pop {:scale 0} :city-area {:scale 0} :city-density {:scale 0}}
+          {:lake-area {:scale 1} :countries {:at [12.4 4.4]}
+           :city-pop {:at [19.36 4.4]} :city-area {:at [20.62 4.4]} :city-density {:at [19 -1.5]}}
+          {:lake-area {:at [20.1 1.5]} :countries {:scale 1} :city-density {:scale 1}}
+          {:lake-area {:at [20.1 -1.5]}}
+          {:area-filled {:scale 1} :pop-missing {:scale 1}}
+          {}
+          {:lake-area {:at [20.1 1.5]} :area-filled {:scale 0}}
+          {:lake-area {:at [19.27 4.4]}}
+          ;; countries have both
+          {:lakes {:at [25.6 4.4]} :countries {:at [19 4.4]} :cities {:at [29 4.4] :scale 0}
+           :pop-missing {:scale 0} :lake-area {:at [25.87 4.4] :scale 0}}
+          {:country-pop {:scale 1} :country-area {:scale 1} :cities {:at [12.4 4.4]} :lake-area {:at [19.27 4.4]}}
+          {:country-pop {:at [17.9 1.5]} :country-area {:at [20.1 1.5]} :cities {:scale 1}}
+          {:country-pop {:at [17.9 -1.5]} :country-area {:at [20.1 -1.5]}}
+          {:pop-filled {:scale 1} :area-filled {:scale 1}}
+          {:country-density {:at [19 -6.4]}}
+          {}
+          ;; and so do cities
+          {:countries {:at [25.6 4.4]} :cities {:at [19 4.4]} :lakes {:at [29 4.4] :scale 0}
+           :pop-filled {:scale 0} :area-filled {:scale 0}
+           :country-pop {:scale 0} :country-area {:scale 0} :country-density {:scale 0}}
+          {:city-pop {:scale 1} :city-area {:scale 1} :lakes {:at [12.4 4.4]}
+           :country-pop {:at [17.2 4.4]} :country-area {:at [20.98 4.4]} :country-density {:at [19 -1.5]}}
+          {:city-pop {:at [17.9 1.5]} :city-area {:at [20.1 1.5]} :lakes {:scale 1} :country-density {:scale 1}}
+          {:city-pop {:at [17.9 -1.5]} :city-area {:at [20.1 -1.5]}}
+          {:pop-filled {:scale 1} :area-filled {:scale 1}}]
  :transition 0.5
- :pause 0.25}
+ :pause 0.2}
 ```
 
 ## Structure is all you need

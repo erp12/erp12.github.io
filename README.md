@@ -84,7 +84,7 @@ Options a shot leaves out carry over from the shot before. The build warns about
 
 A `clojure :scene` fence holds a map of `:meshes` and `:edges`, and can animate meshes with `:frames`. Both kinds of fence hold EDN and are tagged `clojure` so that editors and GitHub highlight them. A section can have several, and ids are unique across the post.
 
-- **Meshes** are the solid objects in the scene. `:label` is the text shown above the mesh; a mesh without one has no label. `:at [x z]` is the centre, `:size [width height depth]`, `:shape` is `:box` (default), `:cylinder`, `:svg`, or a grid, region, collection or table, described below. An `:svg` mesh extrudes the SVG file named by `:src` (next to `index.md`), each filled path in its own colour, fitted inside `:size`. A path drawn over earlier ones stands taller, so a background shape becomes a lower plate. Its `:tilt` lays it `:flat` (default, extruded upward) or stands it `:upright-left` or `:upright-right`, like a panel. `:color` is a palette keyword (`:blue :orange :violet :green :sand :red :slate`, see `src/blog/scene.clj`) or a CSS colour. `:details` is Markdown shown in a dialog when the mesh is clicked; a mesh without it can't be clicked.
+- **Meshes** are the solid objects in the scene. `:label` is the text shown above the mesh; a mesh without one has no label. `:at [x z]` is the centre, `:size [width height depth]`, `:shape` is `:box` (default), `:cylinder`, `:svg`, or a grid, region, collection or table, described below. An `:svg` mesh extrudes the SVG file named by `:src` (next to `index.md`), each filled path in its own colour, fitted inside `:size`. A path drawn over earlier ones stands taller, so a background shape becomes a lower plate. Its `:tilt` lays it `:flat` (default, extruded upward) or stands it `:upright-left` or `:upright-right`, like a panel. `:sign` is text written in white on the front of a `:box`, as large as fits. `:color` is a palette keyword (`:blue :orange :violet :green :sand :red :slate`, see `src/blog/scene.clj`) or a CSS colour. `:details` is Markdown shown in a dialog when the mesh is clicked; a mesh without it can't be clicked.
 - **Grids** are tables of coloured cells, for drawing rows and columns without their values. Their `:shape` is `:grid`. `:cells` is a vector of rows from back to front, each a vector of colours from left to right. Every row has the same length. A `nil` cell is a low, pale tile, for a value that's missing or filtered out. Cells divide `:size` evenly, and `:color` is the colour of the base under them.
 
   ```clojure
@@ -139,7 +139,6 @@ A `clojure :scene` fence holds a map of `:meshes` and `:edges`, and can animate 
   - `:turn` is how many degrees the mesh is turned anticlockwise, seen from above, from how it's defined. Meshes turn the shorter way round, so a full spin is made of steps under 180 degrees, as in `[{:fan {:turn 120}} {:fan {:turn 240}}]`.
   - `:scale` multiplies the mesh's size. `0` hides it. A mesh can also be defined with one, so `:scale 0` keeps it hidden until a frame shows it.
   - `:hide` takes parts out of a collection or table, which closes up around them; see below.
-  - `:highlight` colours fields of a `:map`; see below.
 - The loop starts from the scene as it's defined, takes each frame in turn, and then returns to the start. Anything a frame leaves out stays as it was in the frame before.
 - `:transition` is how many seconds it takes to reach each frame, and to return to the start (default 1).
 - `:pause` is how many seconds each frame stays before the next transition (default 0). The loop begins with a pause at the start.
@@ -157,8 +156,6 @@ A `clojure :scene` fence holds a map of `:meshes` and `:edges`, and can animate 
           {:cities {:hide [1]}}               ; remove Lisbon
           {:cities {:hide [1 "megacity"]}}]}  ; remove the column
 ```
-
-`:highlight` is a map from keys of a `:map` to the colours they and their values stand out in, as in `{:city {:highlight {:name :green :country :red}}}`. Each `:highlight` replaces the one before, so `{}` clears it. A mesh can also be defined with one.
 
 A mesh grows and shrinks at its right and front sides. Like `:at`, `:hide` can't change in a frame if the mesh has edges.
 
