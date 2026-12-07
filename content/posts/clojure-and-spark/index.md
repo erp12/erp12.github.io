@@ -9,8 +9,8 @@
 ```
 
 ```clojure :scene
-{:meshes [{:id :clj-logo :shape :svg :src "clojure-logo.svg" :tilt :upright-left :at [-15 -3] :size [3 3 0.01]}
-          {:id :spark-logo :shape :svg :src "spark-logo.svg" :tilt :upright-left :at [-15 3] :size [5 3 0.01]}]}
+{:meshes [{:id :clj-logo :shape :svg :src "clojure-logo.svg" :tilt :upright-left :at [-1 -23] :size [3 3 0.01]}
+          {:id :spark-logo :shape :svg :src "spark-logo.svg" :tilt :upright-left :at [-1 -17] :size [5 3 0.01]}]}
 ```
 
 Apache Spark is a dominante framework for distributed computing, especially for large-scale processing of structured data. Spark is often associated with throughput. 
@@ -18,13 +18,13 @@ Apache Spark is a dominante framework for distributed computing, especially for 
 Clojure and Apache Spark both run on the JVM, but sharing a runtime isn't why they fit together. Over its first few years, Spark's API moved from distributed collections of arbitrary objects to DataFrames: open, generic data transformed by a library of generic functions in declarative pipelines, often written interactively. Clojure has been built on those ideas from the start. This post walks through the similarities, then through the technical problems that make using Spark from Clojure harder than it should be, and the open source projects that have tried to solve them.
 
 ```clojure :scene
-{:meshes [{:id :spark-data :label "Spark DataFrame" :shape :table :at [-3.7 3] :color :orange
+{:meshes [{:id :spark-data :label "Spark DataFrame" :shape :table :at [19 -17] :color :orange
            :columns ["name" "population" "country" "megacity"]
            :rows [["Tokyo" 37194000 nil true]
                   ["Delhi" 32941000 nil true]
                   ["Lisbon" 545923 "PT" false]]
            :hide ["megacity"]}
-          {:id :clj-data :label "Clojure vector of maps" :shape :seq :at [-3.7 -3] :color :green
+          {:id :clj-data :label "Clojure vector of maps" :shape :seq :at [19 -23] :color :green
            :entries [{:shape :map :color :blue
                       :entries [[:name "Tokyo"]
                                 [:population 37194000]
@@ -99,40 +99,40 @@ One of Clojure core design philosopies is to allow make it easier to build "situ
 ```
 
 ```clojure :scene
-{:meshes [{:id :clojure-names :label "Clojure" :shape :region :at [3.8 -4.9] :size [10.4 6.5] :color :green}
-          {:id :spark-names :label "Spark" :shape :region :label-side :front :at [3.8 -2.5] :size [10.4 6.7] :color :orange}
-          {:id :clj-filter :label "filter" :at [5 -3.5] :size [0.9 0.3 0.6] :color :green}
-          {:id :keep-rows :label "Keep rows" :shape :grid :at [5 0] :size [1.5 0.3 2]
+{:meshes [{:id :clojure-names :label "Clojure" :shape :region :at [-6.2 -4.9] :size [10.4 6.5] :color :green}
+          {:id :spark-names :label "Spark" :shape :region :label-side :front :at [-6.2 -2.5] :size [10.4 6.7] :color :orange}
+          {:id :clj-filter :label "filter" :at [-5 -3.5] :size [0.9 0.3 0.6] :color :green}
+          {:id :keep-rows :label "Keep rows" :shape :grid :at [-5 0] :size [1.5 0.3 2]
            :cells [[:blue :blue :blue]
                    [nil nil nil]
                    [:blue :blue :blue]
                    [nil nil nil]]
            :details "`(filter pred rows)` in Clojure, `rows.where(condition)` in Spark. Spark also accepts `filter`. `clojure.set/select` does the same to a set, while `select` in Spark keeps columns."}
-          {:id :spark-where :label "where" :at [5 3] :size [0.9 0.3 0.6] :color :orange}
-          {:id :clj-project :label "set/project" :at [7.4 -3.5] :size [0.9 0.3 0.6] :color :green}
-          {:id :keep-columns :label "Keep columns" :shape :grid :at [7.4 0] :size [1.5 0.3 2]
+          {:id :spark-where :label "where" :at [-5 3] :size [0.9 0.3 0.6] :color :orange}
+          {:id :clj-project :label "set/project" :at [-2.6 -3.5] :size [0.9 0.3 0.6] :color :green}
+          {:id :keep-columns :label "Keep columns" :shape :grid :at [-2.6 0] :size [1.5 0.3 2]
            :cells [[:blue nil :blue]
                    [:blue nil :blue]
                    [:blue nil :blue]
                    [:blue nil :blue]]
            :details "`(set/project rows [:city :country])` in Clojure, `rows.select(\"city\", \"country\")` in Spark. Clojure returns a set, so rows that become equal are merged. Spark keeps them all."}
-          {:id :spark-select :label "select" :at [7.4 3] :size [0.9 0.3 0.6] :color :orange}
-          {:id :clj-join :label "set/join" :at [10.2 -3.5] :size [0.9 0.3 0.6] :color :green}
-          {:id :match-rows :label "Match on a key" :shape :grid :at [10.2 0] :size [2.5 0.3 2]
+          {:id :spark-select :label "select" :at [-2.6 3] :size [0.9 0.3 0.6] :color :orange}
+          {:id :clj-join :label "set/join" :at [0.2 -3.5] :size [0.9 0.3 0.6] :color :green}
+          {:id :match-rows :label "Match on a key" :shape :grid :at [0.2 0] :size [2.5 0.3 2]
            :cells [[:blue :blue :violet :sand :sand]
                    [:blue :blue :violet :sand :sand]
                    [:blue :blue :violet :sand :sand]
                    [:blue :blue :violet :sand :sand]]
            :details "`(set/join cities countries)` in Clojure, `cities.join(countries, \"country_code\")` in Spark. Clojure matches on the keys both sides have unless you name them. The violet column is the key."}
-          {:id :spark-join :label "join" :at [10.2 3] :size [0.9 0.3 0.6] :color :orange}
-          {:id :clj-concat :label "concat" :at [13 -3.5] :size [0.9 0.3 0.6] :color :green}
-          {:id :stack-rows :label "Stack rows" :shape :grid :at [13 0] :size [1.5 0.3 2]
+          {:id :spark-join :label "join" :at [0.2 3] :size [0.9 0.3 0.6] :color :orange}
+          {:id :clj-concat :label "concat" :at [3 -3.5] :size [0.9 0.3 0.6] :color :green}
+          {:id :stack-rows :label "Stack rows" :shape :grid :at [3 0] :size [1.5 0.3 2]
            :cells [[:blue :blue :blue]
                    [:blue :blue :blue]
                    [:sand :sand :sand]
                    [:sand :sand :sand]]
            :details "`(concat a b)` in Clojure, `a.union(b)` in Spark. Both keep duplicates. Spark lines columns up by position, and `unionByName` lines them up by name."}
-          {:id :spark-union :label "union" :at [13 3] :size [0.9 0.3 0.6] :color :orange}]
+          {:id :spark-union :label "union" :at [3 3] :size [0.9 0.3 0.6] :color :orange}]
  :edges [{:from :clj-filter :to :keep-rows :color :green}
          {:from :spark-where :to :keep-rows :color :orange}
          {:from :clj-project :to :keep-columns :color :green}
@@ -207,8 +207,8 @@ Did you mean one of the following? [`population`, `name`, `country`].
 ```
 
 ```clojure :scene
-{:meshes [{:id :clj-pipeline :label "Transducers" :at [24 -2.6] :size [2.4 0.9 2] :color :blue}
-          {:id :spark-chain :label "Whole-stage codegen" :at [24 2.6] :size [2.4 0.9 2] :color :orange}]
+{:meshes [{:id :clj-pipeline :label "Transducers" :at [39 -22.6] :size [2.4 0.9 2] :color :blue}
+          {:id :spark-chain :label "Whole-stage codegen" :at [39 -17.4] :size [2.4 0.9 2] :color :orange}]
  :edges [{:from :clj-pipeline :to :spark-chain :color :violet}]}
 ```
 
@@ -245,8 +245,8 @@ cities
 ```
 
 ```clojure :scene
-{:meshes [{:id :clj-repl :label "REPL" :at [29 -2.6] :size [2.4 0.9 2] :color :blue}
-          {:id :spark-shell :label "spark-shell" :at [29 2.6] :size [2.4 0.9 2] :color :orange}]
+{:meshes [{:id :clj-repl :label "REPL" :at [59 -22.6] :size [2.4 0.9 2] :color :blue}
+          {:id :spark-shell :label "spark-shell" :at [59 -17.4] :size [2.4 0.9 2] :color :orange}]
  :edges [{:from :clj-repl :to :spark-shell :color :violet}]}
 ```
 
@@ -261,8 +261,8 @@ Spark is built for the same workflow. `spark-shell` and `pyspark` start a sessio
 ```
 
 ```clojure :scene
-{:meshes [{:id :clj-values :label "Persistent collections" :at [34 -2.6] :size [2.4 0.9 2] :color :blue}
-          {:id :spark-lazy :label "Immutable DataFrames" :at [34 2.6] :size [2.4 0.9 2] :color :orange}]
+{:meshes [{:id :clj-values :label "Persistent collections" :at [39 -2.6] :size [2.4 0.9 2] :color :blue}
+          {:id :spark-lazy :label "Immutable DataFrames" :at [39 2.6] :size [2.4 0.9 2] :color :orange}]
  :edges [{:from :clj-values :to :spark-lazy :color :violet}]}
 ```
 
@@ -277,8 +277,8 @@ Both also defer work. A lazy sequence computes elements as they're consumed, and
 ```
 
 ```clojure :scene
-{:meshes [{:id :clj-code-data :label "Code as data" :at [39 -2.6] :size [2.4 0.9 2] :color :blue}
-          {:id :catalyst :label "Catalyst plans" :at [39 2.6] :size [2.4 0.9 2] :color :orange}]
+{:meshes [{:id :clj-code-data :label "Code as data" :at [59 -2.6] :size [2.4 0.9 2] :color :blue}
+          {:id :catalyst :label "Catalyst plans" :at [59 2.6] :size [2.4 0.9 2] :color :orange}]
  :edges [{:from :clj-code-data :to :catalyst :color :violet}]}
 ```
 
@@ -288,16 +288,28 @@ In Clojure, code is data. A form is a list that macros can inspect and rewrite b
 
 Spark's queries are data too. A DataFrame is a tree of logical operators, and Catalyst optimizes it with rules that pattern-match on subtrees and return rewritten trees: pushing a filter below a join, folding constants, pruning unused columns. Clojure developers write the same kind of program with `clojure.walk` or Meander. Spark Connect makes the plan literal data on the wire. The client sends an unresolved plan as a Protocol Buffers message, which a Clojure client can build from ordinary maps and vectors.
 
+
+```clojure :shot
+{:focus [:clj-logo :catalyst] :text :bottom}
+```
+
+## Problems
+
+Despite the many alignments between the design principles of both Clojure and Spark, it is relatively rare to see the two technologies used together. 
+
+Ultimately this comes down to some technical implementation friction. Over the years many ambitious projects have attempted to engineer clever solutions. After all, both projects are JVM hosted and Clojure has robust interop constructs. Just use the Spark classes directly ... right?
+
+
 ```clojure :shot
 {:focus [:repl :scala :driver] :text :left}
 ```
 
 ```clojure :scene
-{:meshes [{:id :repl :label "Clojure REPL" :at [47 0] :size [2.2 1 2.2] :color :blue
+{:meshes [{:id :repl :label "Clojure REPL" :at [-1 32] :size [2.2 1 2.2] :color :blue
            :details "Functions defined here are compiled to classes held in memory by the REPL's class loader."}
-          {:id :scala :label "Scala API" :at [51 0] :size [0.8 1.8 2.6] :color :sand
+          {:id :scala :label "Scala API" :at [3 32] :size [0.8 1.8 2.6] :color :sand
            :details "Spark's API as the Scala compiler emits it: `MODULE$`, `Seq`, `Tuple2`, implicits and per-Scala-version artifacts."}
-          {:id :driver :label "Spark driver" :at [55.5 0] :size [2.4 1.6 2.4] :color :orange
+          {:id :driver :label "Spark driver" :at [7.5 32] :size [2.4 1.6 2.4] :color :orange
            :details "Plans the job and serializes the functions its tasks call."}]
  :edges [{:from :repl :to :scala :color :blue}
          {:from :scala :to :driver :color :sand}]}
@@ -327,7 +339,7 @@ df.groupBy("country").agg(count("*").as("cities"))
 ```
 
 ```clojure :scene
-{:meshes [{:id :jar :label "AOT uberjar" :at [51 4.5] :size [2 0.8 2] :color :green
+{:meshes [{:id :jar :label "AOT uberjar" :at [3 36.5] :size [2 0.8 2] :color :green
            :details "Classes compiled ahead of time, which is how Spark expects to receive an application's code."}]
  :edges [{:from :jar :to :driver :color :green}]}
 ```
@@ -343,11 +355,11 @@ To give Spark the classes it expects, Clojure projects compile ahead of time (AO
 ```
 
 ```clojure :scene
-{:meshes [{:id :ex1 :label "Executor" :at [60.5 -3] :size [1.4 0.8 1.4] :color :violet
+{:meshes [{:id :ex1 :label "Executor" :at [12.5 29] :size [1.4 0.8 1.4] :color :violet
            :details "Loads classes from the application's jars. It can't see classes defined at the REPL."}
-          {:id :ex2 :label "Executor" :at [60.5 0] :size [1.4 0.8 1.4] :color :violet
+          {:id :ex2 :label "Executor" :at [12.5 32] :size [1.4 0.8 1.4] :color :violet
            :details "Loads classes from the application's jars. It can't see classes defined at the REPL."}
-          {:id :ex3 :label "Executor" :at [60.5 3] :size [1.4 0.8 1.4] :color :violet
+          {:id :ex3 :label "Executor" :at [12.5 35] :size [1.4 0.8 1.4] :color :violet
            :details "Loads classes from the application's jars. It can't see classes defined at the REPL."}]
  :edges [{:from :driver :to :ex1 :color :red}
          {:from :driver :to :ex2 :color :red}
@@ -358,7 +370,7 @@ To give Spark the classes it expects, Clojure projects compile ahead of time (AO
 
 When a transformation takes a function, such as `map` on an RDD or a user-defined function (UDF) on a DataFrame, Spark serializes the function object on the driver and deserializes it on every executor. Deserializing an object needs its class. Clojure compiles each `fn` to a JVM class, but a function defined at the REPL is a class held by the REPL's dynamic class loader in the driver's memory. Executors can't find it, and the job fails.
 
-```text :panel missing-class :at [59 3.4 -6.5] :width 8
+```text :panel missing-class :at [11 3.4 25.5] :width 8
 Job aborted due to stage failure: Task 0 in stage 3.0 failed 4 times
 ...
 Caused by: java.lang.ClassNotFoundException: user$eval2041$reify__2042
@@ -396,7 +408,7 @@ Spark has solved the first half of this for Scala. `spark-shell` writes the clas
 ```
 
 ```clojure :scene
-{:meshes [{:id :connect :label "Spark Connect" :at [51 -4.5] :size [2 0.8 2] :color :slate
+{:meshes [{:id :connect :label "Spark Connect" :at [3 27.5] :size [2 0.8 2] :color :slate
            :details "Plans go over gRPC as Protocol Buffers and results come back as Arrow batches. The client needs no Spark runtime."}]
  :edges [{:from :repl :to :connect :color :blue :lane -0.45}
          {:from :connect :to :driver :color :slate :lane -0.45}]}
