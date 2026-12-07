@@ -466,7 +466,7 @@ export function buildWorld(scene, spec, panels, themeEl) {
     byId[m.id] = mesh;
     const region = m.shape === 'region';
     if (!region) meshes.push(mesh);
-    const rest = { at: m.at, turn: 0, scale: 1, shown: m.shown, highlight: m.highlight.map(glow) };
+    const rest = { at: m.at, turn: 0, scale: m.scale, shown: m.shown, highlight: m.highlight.map(glow) };
     mesh.userData.rest = mesh.userData.pose = rest;
     // A collection's back left corner stays put, so it grows and shrinks at the
     // front and right.

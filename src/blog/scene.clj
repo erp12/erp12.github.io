@@ -132,7 +132,7 @@
       (fail! "is a :region, which can't be an entry")
 
       :else
-      (if-let [ks (seq (filter entry [:id :at :details :hide :highlight]))]
+      (if-let [ks (seq (filter entry [:id :at :details :scale :hide :highlight]))]
         (fail! (str "has " (str/join ", " ks) ", which entries don't take"))
         (resolve-mesh post what (default-size [0.5 0.3 0.5] entry))))))
 
@@ -147,7 +147,7 @@
                   "{:shape :cylinder :size [0.4 0.2 0.4]}, or false for none")))
     (when (and payload (= :region (:shape payload)))
       (fail! "has a :region as its :payload, which payloads can't be"))
-    (when-let [ks (and payload (seq (filter payload [:id :at :details :hide :highlight])))]
+    (when-let [ks (and payload (seq (filter payload [:id :at :details :scale :hide :highlight])))]
       (fail! (str "has a :payload with " (str/join ", " ks) ", which payloads don't take")))
     (when-not (and (number? speed) (pos? speed))
       (fail! (str "has :speed " (pr-str speed) ", but :speed is a positive number")))
@@ -258,7 +258,7 @@
      :ease  ease
      :poses (into {} (for [id (distinct (mapcat keys frames))]
                        [id (vec (reductions merge
-                                            (merge {:turn 0 :scale 1} (select-keys (by-id id) [:at :shown :highlight]))
+                                            (merge {:turn 0} (select-keys (by-id id) [:at :scale :shown :highlight]))
                                             (map #(change id (id %)) frames)))]))}))
 
 (defn world
@@ -293,8 +293,13 @@
                mesh? (into (set (map :id (:meshes w))) (map :id meshes))
                meshes (mapv #(let [what (str "scene mesh " (:id %))
                                    mesh (resolve-mesh post what (assoc % :step step))
-                                   fail! (fn [problem] (fail! (str what " " problem) {:mesh mesh}))]
+                                   fail! (fn [problem] (fail! (str what " " problem) {:mesh mesh}))
+                                   scale (:scale mesh 1)
+                                   [valid? expected] (patch-keys :scale)]
+                               (when-not (valid? scale)
+                                 (fail! (str "has :scale " (pr-str scale) ", but :scale is " expected)))
                                (assoc mesh
+                                      :scale scale
                                       :shown (shown fail! mesh (:hide mesh))
                                       :highlight (highlighted fail! mesh (:highlight mesh))))
                             meshes)
@@ -328,8 +333,8 @@
 
 (defn- world-data [{:keys [meshes edges loops panels]}]
   {:meshes (for [{:keys [id at step] :as mesh} meshes]
-             (assoc (mesh-data mesh) :id (name id) :at at :step step :shown (:shown mesh) :highlight (:highlight mesh)
-                    :details (details? mesh)))
+             (assoc (mesh-data mesh) :id (name id) :at at :step step :scale (:scale mesh) :shown (:shown mesh)
+                    :highlight (:highlight mesh) :details (details? mesh)))
    :edges  (for [{:keys [from to step lane payload speed] :as e} edges]
              {:from (name from) :to (name to) :step step :lane (or lane 0) :color (color (:color e))
               :payload (some-> payload mesh-data) :speed speed})

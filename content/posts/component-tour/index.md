@@ -277,7 +277,7 @@ A mesh can hold other meshes. `:shape :seq` draws its `:entries` in a row of box
 
 ## Animation
 
-`:frames` animates the scene while the reader is in its section. Each frame maps the ids of meshes to what changes: `:at` moves a mesh, `:turn` rotates it by degrees and `:scale` resizes it. Anything a frame leaves out stays as it was in the frame before. After the last frame, everything returns to where it started and the loop repeats. `:transition` is how many seconds it takes to reach each frame, and `:pause` is how many seconds each frame stays before the next:
+`:frames` animates the scene while the reader is in its section. Each frame maps the ids of meshes to what changes: `:at` moves a mesh, `:turn` rotates it by degrees and `:scale` resizes it. A mesh defined with `:scale 0` is hidden until a frame shows it. Anything a frame leaves out stays as it was in the frame before. After the last frame, everything returns to where it started and the loop repeats. `:transition` is how many seconds it takes to reach each frame, and `:pause` is how many seconds each frame stays before the next:
 
 ```clojure
 {:meshes [{:id :task :at [1 22]

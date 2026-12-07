@@ -137,7 +137,7 @@ A `clojure :scene` fence holds a map of `:meshes` and `:edges`, and can animate 
 - `:frames` is a vector of maps from mesh ids to what changes. The meshes can be from this section or an earlier one.
   - `:at [x z]` moves the mesh. It's the mesh's centre, or a region's top left corner. A mesh with edges can't move, because its edges stay in place.
   - `:turn` is how many degrees the mesh is turned anticlockwise, seen from above, from how it's defined. Meshes turn the shorter way round, so a full spin is made of steps under 180 degrees, as in `[{:fan {:turn 120}} {:fan {:turn 240}}]`.
-  - `:scale` multiplies the mesh's size. `0` hides it.
+  - `:scale` multiplies the mesh's size. `0` hides it. A mesh can also be defined with one, so `:scale 0` keeps it hidden until a frame shows it.
   - `:hide` takes parts out of a collection or table, which closes up around them; see below.
   - `:highlight` colours fields of a `:map`; see below.
 - The loop starts from the scene as it's defined, takes each frame in turn, and then returns to the start. Anything a frame leaves out stays as it was in the frame before.

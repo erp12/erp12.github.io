@@ -168,47 +168,64 @@ cities
 ```
 
 ```clojure :shot
-{:focus [:density :city :country :lake] :text :left :zoom 1.1}
+{:focus [:contract :city :country :lake :density] :text :left :zoom 1.2}
 ```
 
 ```clojure :scene
-{:meshes [{:id :density :label "density(pop, area)" :shape :region :at [17.1 -7.6] :size [3.8 14] :color :sand}
-          {:id :city :label "City" :shape :map :at [22.7 -4.9] :color :blue
-           :entries [[pop 545923]
-                     [area 100]
-                     [airport "LIS"]
-                     [density 5459]]
-           :highlight {density :sand}}
-          {:id :country :label "Country" :shape :map :at [22.7 0.4] :color :violet
-           :entries [[capital "Lisbon"]
-                     [area 92000]
-                     [pop 10600000]
-                     [density 115]]
-           :highlight {density :sand}}
-          {:id :lake :label "Lake" :shape :map :at [19 4.8] :color :slate
-           :entries [[area 580]
-                     [depth 310]
-                     [pop missing]]
-           :highlight {area :green pop :red}}]
+{:meshes [;; the function, behind doors
+          {:id :density :label "density" :shape :region :label-side :front :at [18.6 -5.5] :size [4.6 8.9] :color :sand}
+          {:id :back-wall :at [18.6 -3.5] :size [0.34 0.9 4] :color :sand}
+          {:id :front-wall :at [18.6 2.45] :size [0.34 0.9 1.9] :color :sand}
+          {:id :back-door :at [18.6 -0.75] :size [0.16 0.8 1.5] :color :slate}
+          {:id :front-door :at [18.6 0.75] :size [0.16 0.8 1.5] :color :slate}
+          ;; what it requires, with a slot for each field
+          {:id :contract :label "density requires" :shape :map :at [16.3 -4] :color :sand
+           :entries [[pop {:size [1.71 0.001 0.7] :color "#fffdf6"}]
+                     [area {:size [1.71 0.001 0.7] :color "#fffdf6"}]]
+           :highlight {pop :red area :green}}
+          {:id :city :label "City" :shape :map :at [21 -2.9] :color :blue
+           :entries [[pop 545923] [airport "LIS"] [area 100]]
+           :highlight {pop :green area :green}}
+          {:id :country :label "Country" :shape :map :at [21 1.4] :color :violet
+           :entries [[capital "Lisbon"] [area 92000] [pop 10600000]]
+           :highlight {pop :green area :green}}
+          {:id :lake :label "Lake" :shape :map :at [16.3 0] :color :slate
+           :entries [[area 580] [depth 310]]
+           :highlight {area :green}}
+          ;; the values that fill the slots
+          {:id :city-pop :shape :seq :at [17.11 -0.92] :color :green :scale 0 :entries [545923]}
+          {:id :city-area :shape :seq :at [16.84 0.92] :color :green :scale 0 :entries [100]}
+          {:id :country-pop :shape :seq :at [17.11 0.92] :color :green :scale 0 :entries [10600000]}
+          {:id :country-area :shape :seq :at [16.84 0] :color :green :scale 0 :entries [92000]}
+          {:id :lake-area :shape :seq :at [16.84 -3.47] :color :green :scale 1.15 :entries [580]}]
  :frames [{}
-          ;; the lake is turned away, and the others start again
-          {:lake {:at [15.3 4.8] :hide [pop] :highlight {}} :city {:scale 0} :country {:scale 0}}
-          {:city {:at [15.3 -4.9] :hide [density] :highlight {}}
-           :country {:at [15.3 0.4] :hide [density] :highlight {}}}
-          {:city {:scale 1} :country {:scale 1}}
-          ;; the city has what the function needs
-          {:city {:at [19 -4.9]}}
-          {:city {:highlight {pop :green area :green}}}
-          {:city {:hide [] :highlight {pop :green area :green density :sand}}}
+          ;; the lake left a slot empty, so the doors are shut and it's thrown back
+          {:lake {:at [17.4 0]}}
+          {:lake {:at [16.3 4.2] :turn 30}}
+          {:lake {:scale 0} :lake-area {:scale 0} :city {:scale 0} :country {:scale 0} :contract {:highlight {}}}
+          {:lake {:at [16.3 4.2] :turn 0 :highlight {}} :lake-area {:at [16.93 -0.46]}
+           :city {:at [16.3 4.2] :highlight {}} :country {:at [16.3 4.2] :highlight {}}}
+          ;; the city fills both slots, so the doors open
+          {:city {:scale 1}}
+          {:city {:at [16.3 0]}}
+          {:city {:highlight {pop :green area :green}} :city-pop {:scale 1} :city-area {:scale 1}}
+          {:city-pop {:at [16.84 -4.53] :scale 1.15} :city-area {:at [16.84 -3.47] :scale 1.15} :contract {:highlight {pop :green area :green}}}
+          {:back-door {:at [18.6 -2.3]} :front-door {:at [18.6 2.3]} :country {:scale 1}}
+          {:city {:at [21 0]}}
+          {:city {:at [21 -2.9]} :city-pop {:scale 0} :city-area {:scale 0} :contract {:highlight {}}
+           :back-door {:at [18.6 -0.75]} :front-door {:at [18.6 0.75]} :country {:at [16.3 0]}}
           ;; so does the country
-          {:city {:at [22.7 -4.9] :highlight {density :sand}} :country {:at [19 0.4]}}
-          {:country {:highlight {pop :green area :green}}}
-          {:country {:hide [] :highlight {pop :green area :green density :sand}}}
-          ;; the lake doesn't
-          {:country {:at [22.7 0.4] :highlight {density :sand}} :lake {:at [19 4.8]}}
-          {:lake {:highlight {area :green}}}]
- :transition 0.7
- :pause 0.4}
+          {:country {:highlight {pop :green area :green}} :country-pop {:scale 1} :country-area {:scale 1}}
+          {:country-pop {:at [16.84 -4.53] :scale 1.15} :country-area {:at [16.84 -3.47] :scale 1.15} :contract {:highlight {pop :green area :green}}}
+          {:back-door {:at [18.6 -2.3]} :front-door {:at [18.6 2.3]} :lake {:scale 1}}
+          {:country {:at [21 0]}}
+          {:country {:at [21 1.4]} :country-pop {:scale 0} :country-area {:scale 0} :contract {:highlight {}}
+           :back-door {:at [18.6 -0.75]} :front-door {:at [18.6 0.75]} :lake {:at [16.3 0]}}
+          ;; the lake has no pop
+          {:lake {:highlight {area :green}} :lake-area {:scale 1}}
+          {:lake-area {:at [16.84 -3.47] :scale 1.15} :contract {:highlight {area :green}}}]
+ :transition 0.5
+ :pause 0.25}
 ```
 
 ## Structure is all you need
