@@ -34,13 +34,24 @@
 
 (defn- text [s] {:shape :text :text s})
 
+(defn- point? [v] (and (vector? v) (= 2 (count v)) (every? number? v)))
+
+(defn- centre
+  "The centre of a resolved mesh placed :at `at`, which is the top left corner of
+  a region and already the centre of any other mesh."
+  [{:keys [shape size]} at]
+  (if (= :region shape)
+    (let [[w _ h] size, [x z] at] [(+ x (/ w 2.0)) (+ z (/ h 2.0))])
+    at))
+
 (declare resolve-entry)
 
 (defn- resolve-mesh
   "Checks a mesh and the entries inside it, and points the :src of each SVG at
-  the file's URL. `what` names the mesh in errors."
+  the file's URL. The :at of the result is its centre. `what` names the mesh in
+  errors."
   [{:keys [dir path url] :as post} what
-   {:keys [shape src tilt size entries cells columns rows details label-side] :or {shape :box} :as mesh}]
+   {:keys [shape at src tilt size entries cells columns rows details label-side] :or {shape :box} :as mesh}]
   (let [fail! #(throw (ex-info (str path ": " what " " %) {:mesh mesh}))
         entry #(resolve-entry post (str %1 " of " what) %2)]
     (when-not (shapes shape)
@@ -75,14 +86,17 @@
                  :rows (for [row rows] (for [v row] (if (nil? v) (assoc (text "null") :muted true) (text (pr-str v)))))))
 
       :region
-      (do (when-not (and (vector? size) (= 2 (count size)))
-            (fail! "needs :size [width depth]"))
+      (do (when-not (point? size)
+            (fail! "needs :size [width height]"))
+          (when-not (point? at)
+            (fail! "needs :at [x z], its top left corner"))
           (when details
             (fail! "has :details, but regions can't be clicked"))
           (when-not (or (nil? label-side) (label-sides label-side))
             (fail! (str "has :label-side " (pr-str label-side) ", but :label-side is one of "
                         (str/join ", " (sort label-sides)))))
-          (assoc mesh :size [(size 0) 0 (size 1)]))
+          (let [mesh (assoc mesh :size [(size 0) 0 (size 1)])]
+            (assoc mesh :at (centre mesh at))))
 
       (:seq :map)
       (do (when size
@@ -181,7 +195,7 @@
 (def ^:private patch-keys
   "What a frame can change about a mesh: a check for each value, and what it
   should be."
-  {:at    [#(and (vector? %) (= 2 (count %)) (every? number? %)) "[x z]"]
+  {:at    [point? "[x z]"]
    :turn  [number? "a number of degrees"]
    :scale [#(and (number? %) (not (neg? %))) "a number that isn't negative"]
    :hide  [sequential? "a vector of fields and positions"]})
@@ -195,8 +209,9 @@
   (let [fail!   #(throw (ex-info (str path ": " %) {:frames frames}))
         by-id   (into {} (map (juxt :id identity)) meshes)
         joined? (into #{} (mapcat (juxt :from :to)) edges)
-        change  (fn [id {:keys [hide] :as patch}]
+        change  (fn [id {:keys [at hide] :as patch}]
                   (cond-> (dissoc patch :hide)
+                    at   (assoc :at (centre (by-id id) at))
                     hide (assoc :shown (shown #(fail! (str "in a frame, " id " " %)) (by-id id) hide))))]
     (when-not (and (vector? frames) (seq frames)
                    (every? #(and (map? %) (every? map? (vals %))) frames))

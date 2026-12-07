@@ -93,10 +93,10 @@ A `clojure :scene` fence holds a map of `:meshes` and `:edges`, and can animate 
            [nil   nil   nil]
            [:blue :blue :blue]]}
   ```
-- **Regions** are tinted areas of the ground that other meshes stand on, for showing what belongs together. Their `:shape` is `:region` and their `:size` is `[width depth]`. Regions can overlap, and their colours mix where they do. The label sits outside the left corner at the back, or at the front with `:label-side :front`. Regions take no `:details`, and can't be entries or payloads.
+- **Regions** are tinted areas of the ground that other meshes stand on, for showing what belongs together. Their `:shape` is `:region`. Unlike other meshes, `:at [x z]` is the top left corner, and `:size` is `[width height]`, so a region covers `x` to `x + width` and `z` to `z + height`. Regions can overlap, and their colours mix where they do. The label sits outside the top left corner, or the bottom left one with `:label-side :front`. Regions take no `:details`, and can't be entries or payloads.
 
   ```clojure
-  {:id :cluster :label "Cluster" :shape :region :at [8 0] :size [8 9] :color :orange}
+  {:id :cluster :label "Cluster" :shape :region :at [4 -4.5] :size [8 9] :color :orange}
   ```
 - **Collections** are meshes that hold other meshes, for drawing data structures. Their `:shape` is `:seq` or `:map`. A `:seq` is a row of boxes from left to right, with an entry in each. A `:map` is a table with a row for each entry, from back to front. Keys are in the left column and values in the right one, which has a fainter tint. `:entries` is a vector of one or more entries, or of `[key value]` pairs of them for a `:map`. An entry that's a keyword, string, number or other single value is drawn as text, the way Clojure prints it. Any other entry is a mesh, written as usual but without `:id`, `:at` or `:details`, and can be a collection itself. `:size` defaults to `[0.5 0.3 0.5]` for a mesh that isn't a collection. A collection takes no `:size`, because it fits its entries, and its label sits above its back edge. `:color` is the colour of the boxes.
 
@@ -135,7 +135,7 @@ A `clojure :scene` fence holds a map of `:meshes` and `:edges`, and can animate 
 ```
 
 - `:frames` is a vector of maps from mesh ids to what changes. The meshes can be from this section or an earlier one.
-  - `:at [x z]` moves the mesh. A mesh with edges can't move, because its edges stay in place.
+  - `:at [x z]` moves the mesh. It's the mesh's centre, or a region's top left corner. A mesh with edges can't move, because its edges stay in place.
   - `:turn` is how many degrees the mesh is turned anticlockwise, seen from above, from how it's defined. Meshes turn the shorter way round, so a full spin is made of steps under 180 degrees, as in `[{:fan {:turn 120}} {:fan {:turn 240}}]`.
   - `:scale` multiplies the mesh's size. `0` hides it.
   - `:hide` takes parts out of a collection or table, which closes up around them; see below.

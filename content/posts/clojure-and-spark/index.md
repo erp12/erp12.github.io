@@ -99,8 +99,8 @@ One of Clojure core design philosopies is to allow make it easier to build "situ
 ```
 
 ```clojure :scene
-{:meshes [{:id :clojure-names :label "Clojure" :shape :region :at [9 -1.65] :size [10.4 6.5] :color :green}
-          {:id :spark-names :label "Spark" :shape :region :label-side :front :at [9 0.85] :size [10.4 6.7] :color :orange}
+{:meshes [{:id :clojure-names :label "Clojure" :shape :region :at [3.8 -4.9] :size [10.4 6.5] :color :green}
+          {:id :spark-names :label "Spark" :shape :region :label-side :front :at [3.8 -2.5] :size [10.4 6.7] :color :orange}
           {:id :clj-filter :label "filter" :at [5 -3.5] :size [0.9 0.3 0.6] :color :green}
           {:id :keep-rows :label "Keep rows" :shape :grid :at [5 0] :size [1.5 0.3 2]
            :cells [[:blue :blue :blue]

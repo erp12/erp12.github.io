@@ -229,8 +229,8 @@ A mesh can hold other meshes. `:shape :seq` draws its `:entries` in a row of box
 ```
 
 ```clojure :scene
-{:meshes [{:id :batch :label "Batch" :shape :region :at [10 10] :size [5 4] :color :green}
-          {:id :stream :label "Streaming" :shape :region :label-side :front :at [12.5 11.5] :size [5 4] :color :orange}
+{:meshes [{:id :batch :label "Batch" :shape :region :at [7.5 8] :size [5 4] :color :green}
+          {:id :stream :label "Streaming" :shape :region :label-side :front :at [10 9.5] :size [5 4] :color :orange}
           {:id :grid :label "Grid" :shape :grid :at [11.25 10.9] :size [1.5 0.3 1.5]
            :cells [[:blue :blue :violet]
                    [nil nil nil]
@@ -240,14 +240,14 @@ A mesh can hold other meshes. `:shape :seq` draws its `:entries` in a row of box
 
 ## Grids and regions
 
-`:shape :grid` draws a table as rows of colours instead of text, with `nil` for an empty cell. `:shape :region` tints an area of the ground, to group the meshes that stand on it. Regions can overlap, so a mesh can belong to two of them:
+`:shape :grid` draws a table as rows of colours instead of text, with `nil` for an empty cell. `:shape :region` tints an area of the ground, to group the meshes that stand on it. Its `:at` is its top left corner and its `:size` is `[width height]`. Regions can overlap, so a mesh can belong to two of them:
 
 ```clojure
 {:meshes [{:id :batch :label "Batch"
-           :shape :region :at [10 10]
+           :shape :region :at [7.5 8]
            :size [5 4] :color :green}
           {:id :stream :label "Streaming"
-           :shape :region :at [12.5 11.5]
+           :shape :region :at [10 9.5]
            :size [5 4] :color :orange
            :label-side :front}
           {:id :grid :label "Grid" :shape :grid
@@ -262,7 +262,7 @@ A mesh can hold other meshes. `:shape :seq` draws its `:entries` in a row of box
 ```
 
 ```clojure :scene
-{:meshes [{:id :queue :label "Queue" :shape :region :label-side :front :at [1 22] :size [2.4 2.4] :color :green}
+{:meshes [{:id :queue :label "Queue" :shape :region :label-side :front :at [-0.2 20.8] :size [2.4 2.4] :color :green}
           {:id :task :at [1 22] :size [0.8 0.8 0.8] :color :orange}
           {:id :worker :label "Worker" :at [6 22] :size [1.6 1.2 1.6] :color :blue
            :details "Takes a task from the queue, runs it and waits for the next one."}]
