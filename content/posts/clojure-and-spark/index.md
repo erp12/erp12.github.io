@@ -320,14 +320,11 @@ Did you mean one of the following? [`price`, `product`, `category`].
            :project {:at [38.2 -15.2] :turn 10} :aggregate {:at [39.5 -10.8] :turn -11}
            :revenue-out {:at [39 -20]}}
           {}
-          ;; line up each stage and snap it onto the one before
-          {:join {:at [39 -22.7] :turn 0}}
-          {:filter {:at [39 -19.8] :turn 0}}
-          {:filter {:at [39 -20.9]}}
-          {:project {:at [39 -18] :turn 0}}
-          {:project {:at [39 -19.1]}}
-          {:aggregate {:at [39 -16.2] :turn 0}}
-          {:aggregate {:at [39 -17.3]}}
+          ;; line the stages up, then push them together
+          {:join {:at [39 -24.35] :turn 0} :filter {:at [39 -21.45] :turn 0}
+           :project {:at [39 -18.55] :turn 0} :aggregate {:at [39 -15.65] :turn 0}}
+          {:join {:at [39 -22.7]} :filter {:at [39 -20.9]}
+           :project {:at [39 -19.1]} :aggregate {:at [39 -17.3]}}
           ;; put the inputs in
           {:products-in {:scale 1} :orders-in {:scale 1} :products-name {:scale 1} :orders-name {:scale 1}}
           {}
