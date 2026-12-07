@@ -275,13 +275,48 @@ Did you mean one of the following? [`price`, `product`, `category`].
 ```
 
 ```clojure :shot
-{:focus [:clj-pipeline :spark-chain] :text :right}
+{:focus [:source :filter :select :result] :text :right}
 ```
 
 ```clojure :scene
-{:meshes [{:id :clj-pipeline :label "Transducers" :at [39 -22.6] :size [2.4 0.9 2] :color :blue}
-          {:id :spark-chain :label "Whole-stage codegen" :at [39 -17.4] :size [2.4 0.9 2] :color :orange}]
- :edges [{:from :clj-pipeline :to :spark-chain :color :violet}]}
+{:meshes [{:id :source :label "products" :shape :table :at [39 -14] :color :blue
+           :columns ["product" "category" "price"]
+           :rows [["Zapper" "Gadget" 59.99]
+                  ["Winder" "Widget" 9.99]
+                  ["Beeper" "Gizmo" 44.99]]}
+          ;; the steps, joined into one
+          {:id :filter :sign "filter" :sign-side :top :at [39 -19.5] :size [5.2 1 1.8] :color :violet}
+          {:id :select :sign "select" :sign-side :top :at [39 -21.3] :size [5.2 1 1.8] :color :violet}
+          {:id :result :shape :table :at [39 -27.2] :color :green
+           :columns ["product" "category"]
+           :rows [["Zapper" "Gadget"]
+                  ["Beeper" "Gizmo"]]}
+          ;; the rows on their way through
+          {:id :zapper :shape :seq :at [39 -14.46] :color :green :scale 0 :entries ["Zapper" "Gadget" 59.99]}
+          {:id :winder :shape :seq :at [39 -13.54] :color :green :scale 0 :entries ["Winder" "Widget" 9.99]}
+          {:id :beeper :shape :seq :at [39 -12.62] :color :green :scale 0 :entries ["Beeper" "Gizmo" 44.99]}]
+ :frames [{}
+          ;; describe the steps
+          {:filter {:scale 0} :select {:scale 0} :result {:scale 0}}
+          {:filter {:at [39 -18.6]} :select {:at [39 -22.2]} :result {:hide [0 1]}}
+          {:filter {:scale 1}}
+          {:select {:scale 1}}
+          {}
+          ;; ask for the result, which joins them
+          {:result {:scale 1}}
+          {:filter {:at [39 -19.5]} :select {:at [39 -21.3]}}
+          ;; and run every row through once
+          {:zapper {:scale 1}}
+          {:zapper {:at [39 -20.4]} :winder {:scale 1}}
+          {:zapper {:hide [2]}}
+          {:zapper {:at [39 -27.2]} :winder {:at [39 -20.4]} :beeper {:scale 1}}
+          {:zapper {:scale 0} :result {:hide [1]} :winder {:scale 0}}
+          {:beeper {:at [39 -20.4]}}
+          {:beeper {:hide [2]}}
+          {:beeper {:at [39 -26.28]}}
+          {:beeper {:scale 0} :result {:hide []}}]
+ :transition 0.5
+ :pause 0.2}
 ```
 
 ## Declarative pipelines
