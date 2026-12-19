@@ -48,7 +48,7 @@ Clojure and Apache Spark both run on the JVM, but sharing a runtime isn't why th
           {:clj-data {:hide [2]} :spark-data {:hide [2]}}
           ;; keep their names and categories
           {:clj-data {:hide [2 :price]} :spark-data {:hide [2 "price"]}}
-          ;; join their prices back on
+          ;; add their prices back
           {:clj-data {:hide [2]} :spark-data {:hide [2]}}]
           ;; the loop returns to the start: concat the product that was filtered out
  :transition 1.2
@@ -106,8 +106,8 @@ One of Clojure core design philosopies is to allow make it easier to build "situ
            :details "`(filter pred rows)` in Clojure, `rows.where(condition)` in Spark. Spark also accepts `filter`. `clojure.set/select` does the same to a set, while `select` in Spark keeps columns."}
           {:id :clj-project :sign "set/project" :sign-side :top :at [35.9 -23.73] :size [2.6 0.4 0.75] :color :green
            :details "`(set/project rows [:product :category])` in Clojure, `rows.select(\"product\", \"category\")` in Spark. Clojure returns a set, so rows that become equal are merged. Spark keeps them all."}
-          {:id :clj-join :sign "set/join" :sign-side :top :at [35.9 -22.68] :size [2.6 0.4 0.75] :color :green
-           :details "`(set/join rows prices)` in Clojure, `rows.join(prices, \"product\")` in Spark. Clojure matches on the keys both sides have unless you name them."}
+          {:id :clj-assoc :sign "map assoc" :sign-side :top :at [35.9 -22.68] :size [2.6 0.4 0.75] :color :green
+           :details "`(map #(assoc % :price (prices (:product %))) rows)` in Clojure, which looks each price up in a map from product to price. `rows.join(prices, \"product\")` in Spark."}
           {:id :clj-concat :sign "concat" :sign-side :top :at [35.9 -21.63] :size [2.6 0.4 0.75] :color :green
            :details "`(concat a b)` in Clojure, `a.union(b)` in Spark. Both keep duplicates. Spark lines columns up by position, and `unionByName` lines them up by name."}
           {:id :spark-where :sign "where" :sign-side :top :at [35.9 -19.18] :size [2.6 0.4 0.75] :color :orange
@@ -115,7 +115,7 @@ One of Clojure core design philosopies is to allow make it easier to build "situ
           {:id :spark-select :sign "select" :sign-side :top :at [35.9 -18.13] :size [2.6 0.4 0.75] :color :orange
            :details "`(set/project rows [:product :category])` in Clojure, `rows.select(\"product\", \"category\")` in Spark. Clojure returns a set, so rows that become equal are merged. Spark keeps them all."}
           {:id :spark-join :sign "join" :sign-side :top :at [35.9 -17.08] :size [2.6 0.4 0.75] :color :orange
-           :details "`(set/join rows prices)` in Clojure, `rows.join(prices, \"product\")` in Spark. Clojure matches on the keys both sides have unless you name them."}
+           :details "`(map #(assoc % :price (prices (:product %))) rows)` in Clojure, which looks each price up in a map from product to price. `rows.join(prices, \"product\")` in Spark."}
           {:id :spark-union :sign "union" :sign-side :top :at [35.9 -16.03] :size [2.6 0.4 0.75] :color :orange
            :details "`(concat a b)` in Clojure, `a.union(b)` in Spark. Both keep duplicates. Spark lines columns up by position, and `unionByName` lines them up by name."}]
  :frames [;; filter, the same step as in the section before
@@ -125,10 +125,10 @@ One of Clojure core design philosopies is to allow make it easier to build "situ
           {:clj-filter {:scale 1} :spark-where {:scale 1} :clj-project {:scale 1.2} :spark-select {:scale 1.2}
            :clj-data {:hide [2 :price]} :spark-data {:hide [2 "price"]}}
           ;; join
-          {:clj-project {:scale 1} :spark-select {:scale 1} :clj-join {:scale 1.2} :spark-join {:scale 1.2}
+          {:clj-project {:scale 1} :spark-select {:scale 1} :clj-assoc {:scale 1.2} :spark-join {:scale 1.2}
            :clj-data {:hide [2]} :spark-data {:hide [2]}}
           ;; and concat
-          {:clj-join {:scale 1} :spark-join {:scale 1} :clj-concat {:scale 1.2} :spark-union {:scale 1.2}
+          {:clj-assoc {:scale 1} :spark-join {:scale 1} :clj-concat {:scale 1.2} :spark-union {:scale 1.2}
            :clj-data {:hide []} :spark-data {:hide []}}]
           ;; the loop returns to the start, where no operation stands out
  :transition 1
@@ -201,8 +201,8 @@ purchases
           {:spark-data {:at [54.8 -15.5]}}
           {:product-col {:scale 1}}
           {:product-col {:at [53.4 -21.84]} :product-filled {:scale 1} :price-missing {:scale 1}}
-          ;; join their prices back on
-          {:clj-project {:scale 1} :spark-select {:scale 1} :clj-join {:scale 1.2} :spark-join {:scale 1.2}
+          ;; add their prices back
+          {:clj-project {:scale 1} :spark-select {:scale 1} :clj-assoc {:scale 1.2} :spark-join {:scale 1.2}
            :clj-data {:hide [2]} :spark-data {:at [40.22 -17.6] :hide [2]}
            :product-filled {:scale 0} :price-missing {:scale 0} :product-col {:scale 0 :at [53.27 -15.5]}}
           {:spark-data {:at [54.8 -15.5]}}
@@ -210,7 +210,7 @@ purchases
           {:product-col {:at [53.4 -21.84]} :price-col {:at [55.6 -21.84]}
            :product-filled {:scale 1} :price-filled {:scale 1} :out-label {:scale 1 :at [55.4 -26.18]}}
           ;; concat the product that was filtered out
-          {:clj-join {:scale 1} :spark-join {:scale 1} :clj-concat {:scale 1.2} :spark-union {:scale 1.2}
+          {:clj-assoc {:scale 1} :spark-join {:scale 1} :clj-concat {:scale 1.2} :spark-union {:scale 1.2}
            :clj-data {:hide []} :spark-data {:at [40.22 -17.6] :hide []}
            :product-filled {:scale 0} :price-filled {:scale 0}
            :product-col {:scale 0 :at [53.27 -15.5] :hide []} :price-col {:scale 0 :at [56.6 -15.5] :hide []}
@@ -220,8 +220,8 @@ purchases
           {:product-col {:at [53.4 -21.84]} :price-col {:at [55.6 -21.84]}
            :product-filled {:scale 1} :price-filled {:scale 1} :out-label {:scale 1 :at [55.4 -26.18]}}]
           ;; the loop returns to the start: the DataFrame slides back
- :transition 0.5
- :pause 0.25}
+ :transition 0.7
+ :pause 0.5}
 ```
 
 ## Structure is all you need
@@ -366,7 +366,7 @@ revenue.explain()  # *(2) marks operators compiled together
 ```
 
 ```clojure :shot
-{:focus [:repl-area :production-area] :text :bottom}
+{:focus [:repl-area :production-area] :text :right}
 ```
 
 ```clojure :scene
