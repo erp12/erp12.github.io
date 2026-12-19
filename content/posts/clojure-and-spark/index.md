@@ -532,40 +532,112 @@ v1 ;; => [:a :b :c :d]
 Immutability is also what makes Spark's fault tolerance work. A lost partition is recomputed from its lineage, which is correct only if the transformations are deterministic functions of their input, the kind of function Clojure encourages.
 
 ```clojure :shot
-{:focus [:clj-lazy :spark-lazy] :text :left}
+{:focus [:dataframes :threaded :plan-orders :plan-products] :text :right}
 ```
 
 ```clojure :scene
-{:meshes [{:id :clj-lazy :label "Lazy sequences" :at [48.5 18.4] :size [2.4 0.9 2] :color :blue}
-          {:id :spark-lazy :label "Lazy DataFrames" :at [48.5 23.6] :size [2.4 0.9 2] :color :orange}]
- :edges [{:from :clj-lazy :to :spark-lazy :color :violet}]}
-```
-
-## Deferred work
-
-Clojure and Spark both defer work. A lazy sequence computes elements as they're consumed, and a DataFrame computes nothing until an action asks for results.
-
-Deferring work makes it possible to skip some of it. `(take 5 (filter premium? products))` stops filtering soon after it finds five products, and `products.where("price > 40").take(5)` stops reading partitions once it has five rows. The two differ in what they keep. A lazy sequence holds on to the elements it has computed, while a DataFrame runs its plan again for each action unless it's cached.
-
-```clojure :shot
-{:focus [:clj-code-data :catalyst] :text :right}
-```
-
-```clojure :scene
-{:meshes [{:id :clj-code-data :label "Code as data" :at [101 20.9] :size [2.4 0.9 2] :color :blue}
-          {:id :catalyst :label "Catalyst plans" :at [101 26.1] :size [2.4 0.9 2] :color :orange}]
- :edges [{:from :clj-code-data :to :catalyst :color :violet}]}
+{:meshes [;; the plan of recent after Catalyst pushes the filter below the join, onto orders alone
+          {:id :opt-filter :sign "filter" :sign-side :top :at [-0.2 27.3] :size [2.6 0.5 1.2] :color :green :scale 0}
+          {:id :opt-join :label "recent" :sign "join" :sign-side :top :at [2 24.1] :size [2.6 0.5 1.2] :color :slate :scale 0}]
+ :edges [{:from :opt-filter :to :plan-orders :route :straight :color :green}
+         {:from :opt-join :to :opt-filter :route :straight :color :slate}
+         {:from :opt-join :to :plan-products :route :straight :color :slate}
+         {:from :plan-revenue :to :opt-join :route :straight :color :violet}
+         {:from :plan-units :to :opt-join :route :straight :color :violet}]
+ :frames [;; push the filter below the join
+          {:plan-sales {:scale 0} :plan-recent {:scale 0} :opt-filter {:scale 1} :opt-join {:scale 1}}
+          {}
+          {}
+          ;; put the plan back and swap the code
+          {:plan-sales {:scale 1} :plan-recent {:scale 1} :opt-filter {:scale 0} :opt-join {:scale 0}
+           :dataframes {:scale 0}}
+          {:threaded {:scale 1}}
+          {}
+          ;; expand the macro
+          {:threaded {:scale 0}}
+          {:expanded {:scale 1}}
+          {}
+          {}
+          {:expanded {:scale 0}}]
+          ;; the loop returns to the start: the DataFrame code comes back
+ :transition 0.6
+ :pause 0.5}
 ```
 
 ## Programs as data
 
 In Clojure, code is data. A form is a list that macros can inspect and rewrite before it's compiled.
 
+```clojure :panel threaded :at [-0.4 2.6 17] :width 13.5 :scale 0
+(macroexpand
+  '(->> orders
+        (set/join products)
+        (filter recent?)
+        (map :price)
+        (reduce +)))
+```
+
+```clojure :panel expanded :at [-0.4 2.6 17] :width 13.5 :scale 0
+;; =>
+(reduce +
+  (map :price
+    (filter recent?
+      (set/join products orders))))
+```
+
 Spark's queries are data too. A DataFrame is a tree of logical operators, and Catalyst optimizes it with rules that pattern-match on subtrees and return rewritten trees: pushing a filter below a join, folding constants, pruning unused columns. Clojure developers write the same kind of program with `clojure.walk` or Meander. Spark Connect makes the plan literal data on the wire. The client sends an unresolved plan as a Protocol Buffers message, which a Clojure client can build from ordinary maps and vectors.
 
+```clojure :shot
+{:focus [:dataframes :clj-taken :spark-taken :partitions] :text :right}
+```
+
+```clojure :scene
+{:meshes [;; the partitions of orders, which an action reads one at a time
+          {:id :partitions :label "partitions of orders" :label-side :front :shape :region :at [-3.35 31.5] :size [4.6 2.1] :color :blue :scale 0}
+          {:id :part-1 :at [-2.9 32.15] :size [0.6 0.35 0.7] :color :blue :scale 0}
+          {:id :part-2 :at [-2.18 32.15] :size [0.6 0.35 0.7] :color :blue :scale 0}
+          {:id :part-3 :at [-1.46 32.15] :size [0.6 0.35 0.7] :color :blue :scale 0}
+          {:id :part-4 :at [-0.74 32.15] :size [0.6 0.35 0.7] :color :blue :scale 0}
+          {:id :part-5 :at [-0.02 32.15] :size [0.6 0.35 0.7] :color :blue :scale 0}
+          {:id :part-6 :at [0.7 32.15] :size [0.6 0.35 0.7] :color :blue :scale 0}
+          ;; an action on the rewritten plan, and the five rows each side computes for it
+          {:id :take :sign "take 5" :sign-side :top :at [2 20.9] :size [2.6 0.5 1.2] :color :orange :scale 0}
+          {:id :spark-taken :label "Spark rows" :shape :seq :at [6.1 20.9] :color :orange :scale 0
+           :entries [{:color :orange} {:color :orange} {:color :orange} {:color :orange} {:color :orange}]}
+          {:id :clj-taken :label "Clojure lazy sequence" :shape :seq :at [-4.6 20.9] :color :green :scale 0
+           :entries [{:color :green} {:color :green} {:color :green} {:color :green} {:color :green}]}]
+ :edges [{:from :take :to :opt-join :route :straight :color :orange}]
+ :frames [;; take five rows from the plan as Catalyst rewrote it
+          {:plan-sales {:scale 0} :plan-recent {:scale 0} :opt-filter {:scale 1} :opt-join {:scale 1}
+           :plan-revenue {:scale 0} :plan-units {:scale 0} :take {:scale 1}
+           :spark-taken {:scale 1 :hide [0 1 2 3 4]} :clj-taken {:scale 1 :hide [0 1 2 3 4]}
+           :partitions {:scale 1} :part-1 {:scale 1} :part-2 {:scale 1} :part-3 {:scale 1}
+           :part-4 {:scale 1} :part-5 {:scale 1} :part-6 {:scale 1}}
+          {}
+          ;; the first two partitions hold five recent orders, so the rest are never read
+          {:part-1 {:scale 1.4} :spark-taken {:hide [3 4]} :clj-taken {:hide [3 4]}}
+          {:part-2 {:scale 1.4} :spark-taken {:hide []} :clj-taken {:hide []}}
+          {}
+          {}
+          ;; ask again: Spark reads the partitions again, and the lazy sequence keeps what it computed
+          {:take {:scale 1.2} :part-1 {:scale 1} :part-2 {:scale 1} :spark-taken {:hide [0 1 2 3 4]}}
+          {:take {:scale 1} :part-1 {:scale 1.4} :spark-taken {:hide [3 4]}}
+          {:part-2 {:scale 1.4} :spark-taken {:hide []}}
+          {}
+          {}]
+ :start :frames
+ :transition 0.6
+ :pause 0.5}
+```
+
+## Deferred work
+
+Clojure and Spark both defer work. A lazy sequence computes elements as they're consumed, and a DataFrame computes nothing until an action asks for results.
+
+Deferring work makes it possible to skip some of it. `(take 5 (filter recent? orders))` stops filtering soon after it finds five recent orders, and `recent.take(5)` stops reading partitions of `orders` once it has five rows. The two differ in what they keep. A lazy sequence holds on to the elements it has computed, while a DataFrame runs its plan again for each action unless it's cached.
 
 ```clojure :shot
-{:focus [:clj-logo :spark-names :catalyst] :text :bottom}
+{:focus [:clj-logo :spark-names :production-area] :text :bottom}
 ```
 
 ## Problems
