@@ -9,8 +9,8 @@
 ```
 
 ```clojure :scene
-{:meshes [{:id :clj-logo :shape :svg :src "clojure-logo.svg" :tilt :upright-left :at [-1 -23] :size [3 3 0.01]}
-          {:id :spark-logo :shape :svg :src "spark-logo.svg" :tilt :upright-left :at [-1 -17] :size [5 3 0.01]}]}
+{:meshes [{:id :clj-logo :shape :svg :src "clojure-logo.svg" :tilt :upright-left :at [-11 -23] :size [3 3 0.01]}
+          {:id :spark-logo :shape :svg :src "spark-logo.svg" :tilt :upright-left :at [-11 -17] :size [5 3 0.01]}]}
 ```
 
 Apache Spark is a dominante framework for distributed computing, especially for large-scale processing of structured data. Spark is often associated with throughput. 
@@ -18,28 +18,25 @@ Apache Spark is a dominante framework for distributed computing, especially for 
 Clojure and Apache Spark both run on the JVM, but sharing a runtime isn't why they fit together. Over its first few years, Spark's API moved from distributed collections of arbitrary objects to DataFrames: open, generic data transformed by a library of generic functions in declarative pipelines, often written interactively. Clojure has been built on those ideas from the start. This post walks through the similarities, then through the technical problems that make using Spark from Clojure harder than it should be, and the open source projects that have tried to solve them.
 
 ```clojure :scene
-{:meshes [{:id :spark-data :label "Spark DataFrame" :shape :table :at [19 -17] :color :orange
-           :columns ["product" "category" "price" "discount"]
-           :rows [["Zapper" "Gadget" 59.99 10]
-                  ["Beeper" "Gizmo" 44.99 5]
-                  ["Winder" "Widget" 9.99 nil]]
-           :hide ["discount"]}
-          {:id :clj-data :label "Clojure vector of maps" :shape :seq :at [19 -23] :color :green
+{:meshes [;; the same products in Clojure and in Spark
+          {:id :clj-data :label "Clojure vector of maps" :shape :seq :at [44 -23.2] :color :green
            :entries [{:shape :map :color :blue
                       :entries [[:product "Zapper"]
                                 [:category "Gadget"]
-                                [:price 59.99]
-                                [:discount 10]]}
+                                [:price 59.99]]}
                      {:shape :map :color :blue
                       :entries [[:product "Beeper"]
                                 [:category "Gizmo"]
-                                [:price 44.99]
-                                [:discount 5]]}
+                                [:price 44.99]]}
                      {:shape :map :color :blue
                       :entries [[:product "Winder"]
                                 [:category "Widget"]
-                                [:price 9.99]]}]
-           :hide [:discount]}]}
+                                [:price 9.99]]}]}
+          {:id :spark-data :label "Spark DataFrame" :shape :table :at [40.22 -17.6] :color :orange
+           :columns ["product" "category" "price"]
+           :rows [["Zapper" "Gadget" 59.99]
+                  ["Beeper" "Gizmo" 44.99]
+                  ["Winder" "Widget" 9.99]]}]}
 ```
 
 ```clojure :shot
@@ -47,13 +44,13 @@ Clojure and Apache Spark both run on the JVM, but sharing a runtime isn't why th
 ```
 
 ```clojure :scene
-{:frames [;; add a field
-          {:clj-data {:hide []} :spark-data {:hide []}}
-          ;; filter on it
+{:frames [;; keep the premium products
           {:clj-data {:hide [2]} :spark-data {:hide [2]}}
-          ;; drop it
-          {:clj-data {:hide [2 :discount]} :spark-data {:hide [2 "discount"]}}]
-          ;; the loop returns to the start: concat the row that was filtered out
+          ;; keep their names and categories
+          {:clj-data {:hide [2 :price]} :spark-data {:hide [2 "price"]}}
+          ;; add their prices back
+          {:clj-data {:hide [2]} :spark-data {:hide [2]}}]
+          ;; the loop returns to the start: concat the product that was filtered out
  :transition 1.2
  :pause 2}
 ```
@@ -102,48 +99,40 @@ One of Clojure core design philosopies is to allow make it easier to build "situ
 ```
 
 ```clojure :scene
-{:meshes [{:id :clojure-names :label "Clojure" :shape :region :at [-6.2 -4.9] :size [10.4 6.5] :color :green}
-          {:id :spark-names :label "Spark" :shape :region :label-side :front :at [-6.2 -2.5] :size [10.4 6.7] :color :orange}
-          {:id :clj-filter :label "filter" :at [-5 -3.5] :size [0.9 0.3 0.6] :color :green}
-          {:id :keep-rows :label "Keep rows" :shape :grid :at [-5 0] :size [1.5 0.3 2]
-           :cells [[:blue :blue :blue]
-                   [nil nil nil]
-                   [:blue :blue :blue]
-                   [nil nil nil]]
+{:meshes [;; the operations in each library, next to the data they apply to
+          {:id :clojure-names :label "Clojure" :shape :region :at [34 -25.6] :size [16.8 4.6] :color :green}
+          {:id :spark-names :label "Spark" :shape :region :label-side :front :at [34 -20] :size [9.3 4.8] :color :orange}
+          {:id :clj-filter :sign "filter" :sign-side :top :at [35.9 -24.78] :size [2.6 0.4 0.75] :color :green
            :details "`(filter pred rows)` in Clojure, `rows.where(condition)` in Spark. Spark also accepts `filter`. `clojure.set/select` does the same to a set, while `select` in Spark keeps columns."}
-          {:id :spark-where :label "where" :at [-5 3] :size [0.9 0.3 0.6] :color :orange}
-          {:id :clj-project :label "set/project" :at [-2.6 -3.5] :size [0.9 0.3 0.6] :color :green}
-          {:id :keep-columns :label "Keep columns" :shape :grid :at [-2.6 0] :size [1.5 0.3 2]
-           :cells [[:blue nil :blue]
-                   [:blue nil :blue]
-                   [:blue nil :blue]
-                   [:blue nil :blue]]
-           :details "`(set/project rows [:customer :category])` in Clojure, `rows.select(\"customer\", \"category\")` in Spark. Clojure returns a set, so rows that become equal are merged. Spark keeps them all."}
-          {:id :spark-select :label "select" :at [-2.6 3] :size [0.9 0.3 0.6] :color :orange}
-          {:id :clj-join :label "set/join" :at [0.2 -3.5] :size [0.9 0.3 0.6] :color :green}
-          {:id :match-rows :label "Match on a key" :shape :grid :at [0.2 0] :size [2.5 0.3 2]
-           :cells [[:blue :blue :violet :sand :sand]
-                   [:blue :blue :violet :sand :sand]
-                   [:blue :blue :violet :sand :sand]
-                   [:blue :blue :violet :sand :sand]]
-           :details "`(set/join purchases products)` in Clojure, `purchases.join(products, \"product\")` in Spark. Clojure matches on the keys both sides have unless you name them. The violet column is the key."}
-          {:id :spark-join :label "join" :at [0.2 3] :size [0.9 0.3 0.6] :color :orange}
-          {:id :clj-concat :label "concat" :at [3 -3.5] :size [0.9 0.3 0.6] :color :green}
-          {:id :stack-rows :label "Stack rows" :shape :grid :at [3 0] :size [1.5 0.3 2]
-           :cells [[:blue :blue :blue]
-                   [:blue :blue :blue]
-                   [:sand :sand :sand]
-                   [:sand :sand :sand]]
+          {:id :clj-project :sign "set/project" :sign-side :top :at [35.9 -23.73] :size [2.6 0.4 0.75] :color :green
+           :details "`(set/project rows [:product :category])` in Clojure, `rows.select(\"product\", \"category\")` in Spark. Clojure returns a set, so rows that become equal are merged. Spark keeps them all."}
+          {:id :clj-assoc :sign "map assoc" :sign-side :top :at [35.9 -22.68] :size [2.6 0.4 0.75] :color :green
+           :details "`(map #(assoc % :price (prices (:product %))) rows)` in Clojure, which looks each price up in a map from product to price. `rows.join(prices, \"product\")` in Spark."}
+          {:id :clj-concat :sign "concat" :sign-side :top :at [35.9 -21.63] :size [2.6 0.4 0.75] :color :green
            :details "`(concat a b)` in Clojure, `a.union(b)` in Spark. Both keep duplicates. Spark lines columns up by position, and `unionByName` lines them up by name."}
-          {:id :spark-union :label "union" :at [3 3] :size [0.9 0.3 0.6] :color :orange}]
- :edges [{:from :clj-filter :to :keep-rows :color :green}
-         {:from :spark-where :to :keep-rows :color :orange}
-         {:from :clj-project :to :keep-columns :color :green}
-         {:from :spark-select :to :keep-columns :color :orange}
-         {:from :clj-join :to :match-rows :color :green}
-         {:from :spark-join :to :match-rows :color :orange}
-         {:from :clj-concat :to :stack-rows :color :green}
-         {:from :spark-union :to :stack-rows :color :orange}]}
+          {:id :spark-where :sign "where" :sign-side :top :at [35.9 -19.18] :size [2.6 0.4 0.75] :color :orange
+           :details "`(filter pred rows)` in Clojure, `rows.where(condition)` in Spark. Spark also accepts `filter`. `clojure.set/select` does the same to a set, while `select` in Spark keeps columns."}
+          {:id :spark-select :sign "select" :sign-side :top :at [35.9 -18.13] :size [2.6 0.4 0.75] :color :orange
+           :details "`(set/project rows [:product :category])` in Clojure, `rows.select(\"product\", \"category\")` in Spark. Clojure returns a set, so rows that become equal are merged. Spark keeps them all."}
+          {:id :spark-join :sign "join" :sign-side :top :at [35.9 -17.08] :size [2.6 0.4 0.75] :color :orange
+           :details "`(map #(assoc % :price (prices (:product %))) rows)` in Clojure, which looks each price up in a map from product to price. `rows.join(prices, \"product\")` in Spark."}
+          {:id :spark-union :sign "union" :sign-side :top :at [35.9 -16.03] :size [2.6 0.4 0.75] :color :orange
+           :details "`(concat a b)` in Clojure, `a.union(b)` in Spark. Both keep duplicates. Spark lines columns up by position, and `unionByName` lines them up by name."}]
+ :frames [;; filter, the same step as in the section before
+          {:clj-filter {:scale 1.2} :spark-where {:scale 1.2}
+           :clj-data {:hide [2]} :spark-data {:hide [2]}}
+          ;; then project
+          {:clj-filter {:scale 1} :spark-where {:scale 1} :clj-project {:scale 1.2} :spark-select {:scale 1.2}
+           :clj-data {:hide [2 :price]} :spark-data {:hide [2 "price"]}}
+          ;; join
+          {:clj-project {:scale 1} :spark-select {:scale 1} :clj-assoc {:scale 1.2} :spark-join {:scale 1.2}
+           :clj-data {:hide [2]} :spark-data {:hide [2]}}
+          ;; and concat
+          {:clj-assoc {:scale 1} :spark-join {:scale 1} :clj-concat {:scale 1.2} :spark-union {:scale 1.2}
+           :clj-data {:hide []} :spark-data {:hide []}}]
+          ;; the loop returns to the start, where no operation stands out
+ :transition 1
+ :pause 1.6}
 ```
 
 ## A generic library of transformations
@@ -171,75 +160,68 @@ purchases
 ```
 
 ```clojure :shot
-{:focus [:function :products-product :products-label] :text :left :zoom 0.85}
+{:focus [:clojure-names :spark-names :function :out-label] :text :left :zoom 1.1}
 ```
 
 ```clojure :scene
 {:meshes [;; a function with a slot for each column it needs, and a sign over it that shows whether it's filled
-          {:id :function :label "label" :sign "λ" :sign-side :top :at [19 -1.5] :size [5 1.3 3] :color :violet
+          {:id :function :sign "λ label" :sign-side :top :at [54.5 -21.84] :size [5 1.3 4] :color :violet
            :details "In Clojure, `(defn label [{:keys [product price]}] (str product \" $\" price))`.\n\nIn Spark, `def label(df: DataFrame) = df.select(concat($\"product\", lit(\" $\"), $\"price\").as(\"label\"))`."}
-          {:id :product-slot :at [17.9 0.06] :size [1.95 0.24 0.12] :color "#1d1830"}
-          {:id :price-slot :at [20.1 0.06] :size [1.95 0.24 0.12] :color "#1d1830"}
-          {:id :product-sign :sign "product" :at [17.9 0.02] :size [1.95 1.1 0.04] :color "#4d3f78"}
-          {:id :price-sign :sign "price" :at [20.1 0.02] :size [1.95 1.1 0.04] :color "#4d3f78"}
-          {:id :product-filled :sign "product" :at [17.9 0.04] :size [1.95 1.1 0.04] :color :green}
-          {:id :price-filled :sign "price" :at [20.1 0.04] :size [1.95 1.1 0.04] :color :green}
-          {:id :price-missing :sign "price" :at [20.1 0.04] :size [1.95 1.1 0.04] :color :red :scale 0}
-          ;; relations on a belt that runs past it
-          {:id :belt :shape :region :at [8 2.7] :size [22 3.4] :color :slate}
-          {:id :products :shape :table :at [19 4.4] :color :blue
-           :columns ["product" "category" "price"]
-           :rows [["Zapper" "Gadget" 59.99]
-                  ["Beeper" "Gizmo" 44.99]]}
-          {:id :purchases :shape :table :at [12.4 4.4] :color :blue
-           :columns ["customer" "product" "date"]
-           :rows [["Ada" "Beeper" "2026-11-27"]
-                  ["Grace" "Winder" "2026-11-30"]]}
-          ;; the same purchases, joined with the products' prices
-          {:id :priced :shape :table :at [25.6 4.4] :color :blue
-           :columns ["customer" "product" "price"]
-           :rows [["Ada" "Beeper" 44.99]
-                  ["Grace" "Winder" 9.99]]}
+          {:id :product-slot :at [53.4 -19.78] :size [1.95 0.24 0.12] :color "#1d1830"}
+          {:id :price-slot :at [55.6 -19.78] :size [1.95 0.24 0.12] :color "#1d1830"}
+          {:id :product-sign :sign "product" :at [53.4 -19.82] :size [1.95 1.1 0.04] :color "#4d3f78"}
+          {:id :price-sign :sign "price" :at [55.6 -19.82] :size [1.95 1.1 0.04] :color "#4d3f78"}
+          {:id :product-filled :sign "product" :at [53.4 -19.8] :size [1.95 1.1 0.04] :color :green}
+          {:id :price-filled :sign "price" :at [55.6 -19.8] :size [1.95 1.1 0.04] :color :green}
+          {:id :price-missing :sign "price" :at [55.6 -19.8] :size [1.95 1.1 0.04] :color :red :scale 0}
           ;; the columns that go into the slots
-          {:id :products-product :shape :table :at [17.9 -1.5] :color :green :columns ["product"] :rows [["Zapper"] ["Beeper"]]}
-          {:id :products-price :shape :table :at [20.1 -1.5] :color :green :columns ["price"] :rows [[59.99] [44.99]]}
-          {:id :purchases-product :shape :table :at [18.64 4.4] :color :green :columns ["product"] :rows [["Beeper"] ["Winder"]] :scale 0}
-          {:id :priced-product :shape :table :at [19.27 4.4] :color :green :columns ["product"] :rows [["Beeper"] ["Winder"]] :scale 0}
-          {:id :priced-price :shape :table :at [20.8 4.4] :color :green :columns ["price"] :rows [[44.99] [9.99]] :scale 0}
+          {:id :product-col :shape :table :at [53.4 -21.84] :color :green
+           :columns ["product"] :rows [["Zapper"] ["Beeper"] ["Winder"]]}
+          {:id :price-col :shape :table :at [55.6 -21.84] :color :green
+           :columns ["price"] :rows [[59.99] [44.99] [9.99]]}
           ;; and what comes out of the back
-          {:id :products-label :shape :table :at [19.9 -7.4] :color :violet :columns ["label"] :rows [["Zapper $59.99"] ["Beeper $44.99"]]}
-          {:id :priced-label :shape :table :at [19.9 -1.5] :color :violet :columns ["label"] :rows [["Beeper $44.99"] ["Winder $9.99"]]}]
- :frames [{}
-          ;; purchases have a product but no price, so nothing comes out
-          {:products {:at [25.6 4.4]} :purchases {:at [19 4.4]} :priced {:at [29 4.4] :scale 0}
+          {:id :out-label :shape :table :at [55.4 -26.18] :color :violet
+           :columns ["label"] :rows [["Zapper $59.99"] ["Beeper $44.99"] ["Winder $9.99"]]}]
+ :frames [;; keep the premium products, which have both columns
+          {:clj-filter {:scale 1.2} :spark-where {:scale 1.2}
+           :clj-data {:hide [2]} :spark-data {:hide [2]}
            :product-filled {:scale 0} :price-filled {:scale 0}
-           :products-product {:scale 0} :products-price {:scale 0} :products-label {:scale 0}}
-          {:purchases-product {:scale 1} :priced {:at [12.4 4.4]}
-           :products-product {:at [17.47 4.4]} :products-price {:at [20.8 4.4]} :products-label {:at [19.9 -1.5]}}
-          {:purchases-product {:at [17.9 1.5]} :priced {:scale 1} :products-label {:scale 1}}
-          {:purchases-product {:at [17.9 -1.5]}}
-          {:product-filled {:scale 1} :price-missing {:scale 1}}
-          {}
-          ;; purchases with prices have both
-          {:purchases {:at [25.6 4.4]} :priced {:at [19 4.4]} :products {:at [29 4.4] :scale 0}
-           :product-filled {:scale 0} :price-missing {:scale 0} :purchases-product {:scale 0}}
-          {:priced-product {:scale 1} :priced-price {:scale 1} :products {:at [12.4 4.4]} :purchases-product {:at [18.64 4.4]}}
-          {:priced-product {:at [17.9 1.5]} :priced-price {:at [20.1 1.5]} :products {:scale 1}}
-          {:priced-product {:at [17.9 -1.5]} :priced-price {:at [20.1 -1.5]}}
-          {:product-filled {:scale 1} :price-filled {:scale 1}}
-          {:priced-label {:at [19.9 -7.4]}}
-          {}
-          ;; and so do products
-          {:priced {:at [25.6 4.4]} :products {:at [19 4.4]} :purchases {:at [29 4.4] :scale 0}
+           :product-col {:scale 0 :at [53.27 -15.5] :hide [2]} :price-col {:scale 0 :at [56.6 -15.5] :hide [2]}
+           :out-label {:scale 0 :at [55.4 -21.84] :hide [2]}}
+          {:spark-data {:at [54.8 -15.5]}}
+          {:product-col {:scale 1} :price-col {:scale 1}}
+          {:product-col {:at [53.4 -21.84]} :price-col {:at [55.6 -21.84]}
+           :product-filled {:scale 1} :price-filled {:scale 1} :out-label {:scale 1 :at [55.4 -26.18]}}
+          ;; keep their names and categories, which leaves no price, so nothing comes out
+          {:clj-filter {:scale 1} :spark-where {:scale 1} :clj-project {:scale 1.2} :spark-select {:scale 1.2}
+           :clj-data {:hide [2 :price]} :spark-data {:at [40.22 -17.6] :hide [2 "price"]}
            :product-filled {:scale 0} :price-filled {:scale 0}
-           :priced-product {:scale 0} :priced-price {:scale 0} :priced-label {:scale 0}}
-          {:products-product {:scale 1} :products-price {:scale 1} :purchases {:at [12.4 4.4]}
-           :priced-product {:at [19.27 4.4]} :priced-price {:at [20.8 4.4]} :priced-label {:at [19.9 -1.5]}}
-          {:products-product {:at [17.9 1.5]} :products-price {:at [20.1 1.5]} :purchases {:scale 1} :priced-label {:scale 1}}
-          {:products-product {:at [17.9 -1.5]} :products-price {:at [20.1 -1.5]}}
-          {:product-filled {:scale 1} :price-filled {:scale 1}}]
- :transition 0.5
- :pause 0.2}
+           :product-col {:scale 0 :at [53.27 -15.5]} :price-col {:scale 0 :at [56.6 -15.5]}
+           :out-label {:scale 0 :at [55.4 -21.84]}}
+          {:spark-data {:at [54.8 -15.5]}}
+          {:product-col {:scale 1}}
+          {:product-col {:at [53.4 -21.84]} :product-filled {:scale 1} :price-missing {:scale 1}}
+          ;; add their prices back
+          {:clj-project {:scale 1} :spark-select {:scale 1} :clj-assoc {:scale 1.2} :spark-join {:scale 1.2}
+           :clj-data {:hide [2]} :spark-data {:at [40.22 -17.6] :hide [2]}
+           :product-filled {:scale 0} :price-missing {:scale 0} :product-col {:scale 0 :at [53.27 -15.5]}}
+          {:spark-data {:at [54.8 -15.5]}}
+          {:product-col {:scale 1} :price-col {:scale 1}}
+          {:product-col {:at [53.4 -21.84]} :price-col {:at [55.6 -21.84]}
+           :product-filled {:scale 1} :price-filled {:scale 1} :out-label {:scale 1 :at [55.4 -26.18]}}
+          ;; concat the product that was filtered out
+          {:clj-assoc {:scale 1} :spark-join {:scale 1} :clj-concat {:scale 1.2} :spark-union {:scale 1.2}
+           :clj-data {:hide []} :spark-data {:at [40.22 -17.6] :hide []}
+           :product-filled {:scale 0} :price-filled {:scale 0}
+           :product-col {:scale 0 :at [53.27 -15.5] :hide []} :price-col {:scale 0 :at [56.6 -15.5] :hide []}
+           :out-label {:scale 0 :at [55.4 -21.84] :hide []}}
+          {:spark-data {:at [54.8 -15.5]}}
+          {:product-col {:scale 1} :price-col {:scale 1}}
+          {:product-col {:at [53.4 -21.84]} :price-col {:at [55.6 -21.84]}
+           :product-filled {:scale 1} :price-filled {:scale 1} :out-label {:scale 1 :at [55.4 -26.18]}}]
+          ;; the loop returns to the start: the DataFrame slides back
+ :transition 0.7
+ :pause 0.5}
 ```
 
 ## Structure is all you need
@@ -278,57 +260,57 @@ Did you mean one of the following? [`price`, `product`, `category`].
 
 ```clojure :scene
 {:meshes [;; the stages, assembled
-          {:id :join :sign "join" :sign-side :top :studs 6 :at [39 -22.7] :size [6.4 1 1.8] :color :slate
+          {:id :join :sign "join" :sign-side :top :studs 6 :at [94 -22.7] :size [6.4 1 1.8] :color :slate
            :details "Gives each order the price of its product.\n\nIn Clojure, `(set/join products orders)`. It returns a set, so identical orders are merged. Spark keeps them all.\n\nIn Spark, `orders.join(products, \"product\")`."}
-          {:id :filter :sign "filter" :sign-side :top :studs 6 :at [39 -20.9] :size [6.4 1 1.8] :color :green
+          {:id :filter :sign "filter" :sign-side :top :studs 6 :at [94 -20.9] :size [6.4 1 1.8] :color :green
            :details "Keeps the orders from 2026.\n\nIn Clojure, `(filter #(= 2026 (year (:date %))))`.\n\nIn Spark, `.where(F.year(\"date\") == 2026)`."}
-          {:id :project :sign "project" :sign-side :top :studs 6 :at [39 -19.1] :size [6.4 1 1.8] :color :orange
+          {:id :project :sign "project" :sign-side :top :studs 6 :at [94 -19.1] :size [6.4 1 1.8] :color :orange
            :details "Keeps only the quarter and the price.\n\nIn Clojure, `(map (fn [{:keys [date price]}] {:quarter (quarter date) :price price}))`.\n\nIn Spark, `.select(F.quarter(\"date\").alias(\"quarter\"), \"price\")`."}
-          {:id :aggregate :sign "aggregate" :sign-side :top :studs 6 :at [39 -17.3] :size [6.4 1 1.8] :color :violet
+          {:id :aggregate :sign "aggregate" :sign-side :top :studs 6 :at [94 -17.3] :size [6.4 1 1.8] :color :violet
            :details "Adds up the prices in each quarter.\n\nIn Clojure, `(group-by :quarter)`, then a `map` that adds up each group's prices with `(reduce + (map :price rows))`.\n\nIn Spark, `.groupBy(\"quarter\").agg(F.sum(\"price\").alias(\"revenue\"))`."}
           ;; what goes into the first and comes out of the last
-          {:id :products-in :shape :table :at [36.59 -26.95] :color :blue
+          {:id :products-in :shape :table :at [91.59 -26.95] :color :blue
            :columns ["product" "price"]
            :rows [["Zapper" 59.99]
                   ["Beeper" 44.99]
                   ["Winder" 9.99]]}
-          {:id :orders-in :shape :table :at [40.78 -27.87] :color :blue
+          {:id :orders-in :shape :table :at [95.78 -27.87] :color :blue
            :columns ["product" "date"]
            :rows [["Beeper" "2025-12-30"]
                   ["Beeper" "2026-02-14"]
                   ["Zapper" "2026-05-03"]
                   ["Winder" "2026-05-21"]
                   ["Zapper" "2026-08-09"]]}
-          {:id :revenue-out :shape :table :at [39 -12] :color :blue
+          {:id :revenue-out :shape :table :at [94 -12] :color :blue
            :columns ["quarter" "revenue"]
            :rows [[1 44.99]
                   [2 69.98]
                   [3 59.99]]}
           ;; The tables' labels, on specks of their own. Labels are drawn over
           ;; everything, so they would show while the tables are in the pipeline.
-          {:id :products-name :label "products" :at [36.59 -28.8] :size [0.01 0.01 0.01] :color :blue}
-          {:id :orders-name :label "orders" :at [40.78 -30.64] :size [0.01 0.01 0.01] :color :blue}
-          {:id :revenue-name :label "quarterly revenue" :at [39 -13.85] :size [0.01 0.01 0.01] :color :blue}]
+          {:id :products-name :label "products" :at [91.59 -28.8] :size [0.01 0.01 0.01] :color :blue}
+          {:id :orders-name :label "orders" :at [95.78 -30.64] :size [0.01 0.01 0.01] :color :blue}
+          {:id :revenue-name :label "quarterly revenue" :at [94 -13.85] :size [0.01 0.01 0.01] :color :blue}]
  :frames [{}
           ;; take it apart
           {:products-in {:scale 0} :orders-in {:scale 0} :revenue-out {:scale 0}
            :products-name {:scale 0} :orders-name {:scale 0} :revenue-name {:scale 0}
-           :join {:at [38.4 -25] :turn 12} :filter {:at [39.7 -19.6] :turn -13}
-           :project {:at [38.2 -15.2] :turn 10} :aggregate {:at [39.5 -10.8] :turn -11}}
+           :join {:at [93.4 -25] :turn 12} :filter {:at [94.7 -19.6] :turn -13}
+           :project {:at [93.2 -15.2] :turn 10} :aggregate {:at [94.5 -10.8] :turn -11}}
           ;; line the stages up, then push them together
-          {:join {:at [39 -24.35] :turn 0} :filter {:at [39 -21.45] :turn 0}
-           :project {:at [39 -18.55] :turn 0} :aggregate {:at [39 -15.65] :turn 0}
-           :revenue-out {:at [39 -20]}}
-          {:join {:at [39 -22.7]} :filter {:at [39 -20.9]}
-           :project {:at [39 -19.1]} :aggregate {:at [39 -17.3]}}
+          {:join {:at [94 -24.35] :turn 0} :filter {:at [94 -21.45] :turn 0}
+           :project {:at [94 -18.55] :turn 0} :aggregate {:at [94 -15.65] :turn 0}
+           :revenue-out {:at [94 -20]}}
+          {:join {:at [94 -22.7]} :filter {:at [94 -20.9]}
+           :project {:at [94 -19.1]} :aggregate {:at [94 -17.3]}}
           ;; put the inputs in
           {:products-in {:scale 1} :orders-in {:scale 1} :products-name {:scale 1} :orders-name {:scale 1}}
-          {:products-in {:at [37.16 -20] :scale 0.82} :orders-in {:at [40.33 -20] :scale 0.82}
+          {:products-in {:at [92.16 -20] :scale 0.82} :orders-in {:at [95.33 -20] :scale 0.82}
            :products-name {:scale 0} :orders-name {:scale 0}}
           {:products-in {:scale 0} :orders-in {:scale 0} :revenue-out {:scale 1}}
           ;; take the output out
-          {:revenue-out {:at [39 -12]} :revenue-name {:scale 1}
-           :products-in {:at [36.59 -26.95]} :orders-in {:at [40.78 -27.87]}}
+          {:revenue-out {:at [94 -12]} :revenue-name {:scale 1}
+           :products-in {:at [91.59 -26.95]} :orders-in {:at [95.78 -27.87]}}
           {}]
           ;; the loop returns to the start: the inputs are shown again next to their output
  :transition 0.6
@@ -384,14 +366,14 @@ revenue.explain()  # *(2) marks operators compiled together
 ```
 
 ```clojure :shot
-{:focus [:repl-area :production-area] :text :bottom}
+{:focus [:repl-area :production-area] :text :right}
 ```
 
 ```clojure :scene
-{:meshes [{:id :repl-area :label "REPL" :shape :region :at [33.5 -32.5] :size [11 23] :color :blue}
-          {:id :production-area :label "Production" :shape :region :at [47.5 -32.5] :size [11 23] :color :slate}
+{:meshes [{:id :repl-area :label "REPL" :shape :region :at [88.5 -32.5] :size [11 23] :color :blue}
+          {:id :production-area :label "Production" :shape :region :at [102.5 -32.5] :size [11 23] :color :slate}
           ;; what the newest stage returns, looked at in the REPL as the pipeline is built
-          {:id :peek :shape :table :at [40.4 -18.64] :color :blue :scale 0
+          {:id :peek :shape :table :at [95.4 -18.64] :color :blue :scale 0
            :columns ["quarter" "product" "date" "price"]
            :rows [[4 "Beeper" "2025-12-30" 44.99]
                   [1 "Beeper" "2026-02-14" 44.99]
@@ -400,42 +382,42 @@ revenue.explain()  # *(2) marks operators compiled together
                   [3 "Zapper" "2026-08-09" 59.99]]
            :hide ["quarter"]}
           ;; a first try at the filter, with the wrong year
-          {:id :filter-typo :sign "filter" :sign-side :top :studs 6 :at [39 -20.9] :size [6.4 1 1.8] :color :green :scale 0
+          {:id :filter-typo :sign "filter" :sign-side :top :studs 6 :at [94 -20.9] :size [6.4 1 1.8] :color :green :scale 0
            :details "A first try with the wrong year, which keeps nothing.\n\nIn Clojure, `(filter #(= 2027 (year (:date %))))`.\n\nIn Spark, `.where(F.year(\"date\") == 2027)`."}
           ;; all of the data, which the pipeline runs over in production
-          {:id :all-products :shape :grid :at [51.3 -27.2] :size [3 0.2 4.2] :scale 0
+          {:id :all-products :shape :grid :at [106.3 -27.2] :size [3 0.2 4.2] :scale 0
            :cells [[:blue :blue] [:blue :blue] [:blue :blue] [:blue :blue]
                    [:blue :blue] [:blue :blue] [:blue :blue] [:blue :blue]
                    [:blue :blue] [:blue :blue] [:blue :blue] [:blue :blue]]}
-          {:id :all-orders :shape :grid :at [54.7 -28.4] :size [3 0.2 6.6] :scale 0
+          {:id :all-orders :shape :grid :at [109.7 -28.4] :size [3 0.2 6.6] :scale 0
            :cells [[:blue :blue] [:blue :blue] [:blue :blue] [:blue :blue]
                    [:blue :blue] [:blue :blue] [:blue :blue] [:blue :blue]
                    [:blue :blue] [:blue :blue] [:blue :blue] [:blue :blue]
                    [:blue :blue] [:blue :blue] [:blue :blue] [:blue :blue]
                    [:blue :blue] [:blue :blue] [:blue :blue] [:blue :blue]]}
-          {:id :all-revenue :shape :grid :at [53 -20] :size [3 0.2 1.6] :scale 0
+          {:id :all-revenue :shape :grid :at [108 -20] :size [3 0.2 1.6] :scale 0
            :cells [[:blue :blue] [:blue :blue] [:blue :blue] [:blue :blue]]}]
  :frames [;; the REPL starts with only the samples
           {:join {:scale 0} :filter {:scale 0} :project {:scale 0} :aggregate {:scale 0}
            :revenue-out {:scale 0} :revenue-name {:scale 0}}
           ;; build the pipeline a stage at a time, looking at what the newest returns
           {:join {:scale 1} :peek {:scale 1}}
-          {:filter-typo {:scale 1} :peek {:at [40.4 -16.84] :hide ["quarter" 0 1 2 3 4]}}
+          {:filter-typo {:scale 1} :peek {:at [95.4 -16.84] :hide ["quarter" 0 1 2 3 4]}}
           {}
           ;; the first filter keeps nothing, so swap in a fixed one
-          {:filter-typo {:at [31.5 -21.5] :turn 25 :scale 0} :filter {:scale 1} :peek {:hide ["quarter" 0]}}
-          {:project {:scale 1} :peek {:at [40.4 -15.04] :hide [0 "product" "date"]}}
+          {:filter-typo {:at [86.5 -21.5] :turn 25 :scale 0} :filter {:scale 1} :peek {:hide ["quarter" 0]}}
+          {:project {:scale 1} :peek {:at [95.4 -15.04] :hide [0 "product" "date"]}}
           {:aggregate {:scale 1} :peek {:scale 0} :revenue-out {:scale 1} :revenue-name {:scale 1}}
           {}
           ;; deploy the finished pipeline as it is
           {:products-in {:scale 0} :orders-in {:scale 0} :revenue-out {:scale 0}
            :products-name {:scale 0} :orders-name {:scale 0} :revenue-name {:scale 0}
-           :join {:at [53 -22.7]} :filter {:at [53 -20.9]} :project {:at [53 -19.1]} :aggregate {:at [53 -17.3]}}
+           :join {:at [108 -22.7]} :filter {:at [108 -20.9]} :project {:at [108 -19.1]} :aggregate {:at [108 -17.3]}}
           ;; and run it over all of the data
           {:all-products {:scale 1} :all-orders {:scale 1}}
-          {:all-products {:at [51.6 -20] :scale 0.82} :all-orders {:at [54.4 -20] :scale 0.82}}
+          {:all-products {:at [106.6 -20] :scale 0.82} :all-orders {:at [109.4 -20] :scale 0.82}}
           {:all-products {:scale 0} :all-orders {:scale 0} :all-revenue {:scale 1}}
-          {:all-revenue {:at [53 -12]}}
+          {:all-revenue {:at [108 -12]}}
           {}
           ;; clear production before the loop returns to the REPL
           {:join {:scale 0} :filter {:scale 0} :project {:scale 0} :aggregate {:scale 0} :all-revenue {:scale 0}}]
@@ -456,22 +438,22 @@ Spark is built for the same workflow. `spark-shell` and `pyspark` start a sessio
 
 ```clojure :scene
 {:meshes [;; a query plan, with the DataFrame that each operator returns
-          {:id :plan-orders :sign "orders" :sign-side :top :at [36.8 10] :size [2.6 0.5 1.2] :color :blue}
-          {:id :plan-products :sign "products" :sign-side :top :at [41.2 10] :size [2.6 0.5 1.2] :color :blue}
-          {:id :plan-sales :label "sales" :sign "join" :sign-side :top :at [39 6.8] :size [2.6 0.5 1.2] :color :slate}
-          {:id :plan-recent :label "recent" :sign "filter" :sign-side :top :at [39 3.6] :size [2.6 0.5 1.2] :color :green}
-          {:id :plan-revenue :label "revenue" :sign "aggregate" :sign-side :top :at [36.8 0.4] :size [2.6 0.5 1.2] :color :violet}
-          {:id :plan-units :label "units" :sign "aggregate" :sign-side :top :at [41.2 0.4] :size [2.6 0.5 1.2] :color :violet}
+          {:id :plan-orders :sign "orders" :sign-side :top :at [-0.2 30.5] :size [2.6 0.5 1.2] :color :blue}
+          {:id :plan-products :sign "products" :sign-side :top :at [4.2 30.5] :size [2.6 0.5 1.2] :color :blue}
+          {:id :plan-sales :label "sales" :sign "join" :sign-side :top :at [2 27.3] :size [2.6 0.5 1.2] :color :slate}
+          {:id :plan-recent :label "recent" :sign "filter" :sign-side :top :at [2 24.1] :size [2.6 0.5 1.2] :color :green}
+          {:id :plan-revenue :label "revenue" :sign "aggregate" :sign-side :top :at [-0.2 20.9] :size [2.6 0.5 1.2] :color :violet}
+          {:id :plan-units :label "units" :sign "aggregate" :sign-side :top :at [4.2 20.9] :size [2.6 0.5 1.2] :color :violet}
           ;; three versions of a vector, each in the colour of the nodes it adds
-          {:id :ab :sign ":a :b" :sign-side :top :at [34.8 10] :size [2 0.5 1.2] :color :blue :scale 0}
-          {:id :cd :sign ":c :d" :sign-side :top :at [37.6 10] :size [2 0.5 1.2] :color :blue :scale 0}
-          {:id :v1 :sign "v1" :sign-side :top :at [36.2 5.2] :size [1.6 0.5 1.2] :color :blue :scale 0}
-          {:id :ef :sign ":e :f" :sign-side :top :at [40.4 10] :size [2 0.5 1.2] :color :orange :scale 0}
-          {:id :v2-right :at [40.4 5.2] :size [1.2 0.5 1.2] :color :orange :scale 0}
-          {:id :v2 :sign "v2" :sign-side :top :at [37.4 0.4] :size [1.6 0.5 1.2] :color :orange :scale 0}
-          {:id :gh :sign ":g :h" :sign-side :top :at [43.2 10] :size [2 0.5 1.2] :color :green :scale 0}
-          {:id :v3-right :at [43.2 5.2] :size [1.2 0.5 1.2] :color :green :scale 0}
-          {:id :v3 :sign "v3" :sign-side :top :at [41.8 0.4] :size [1.6 0.5 1.2] :color :green :scale 0}]
+          {:id :ab :sign ":a :b" :sign-side :top :at [-2.2 30.5] :size [2 0.5 1.2] :color :blue :scale 0}
+          {:id :cd :sign ":c :d" :sign-side :top :at [0.6 30.5] :size [2 0.5 1.2] :color :blue :scale 0}
+          {:id :v1 :sign "v1" :sign-side :top :at [-0.8 25.7] :size [1.6 0.5 1.2] :color :blue :scale 0}
+          {:id :ef :sign ":e :f" :sign-side :top :at [3.4 30.5] :size [2 0.5 1.2] :color :orange :scale 0}
+          {:id :v2-right :at [3.4 25.7] :size [1.2 0.5 1.2] :color :orange :scale 0}
+          {:id :v2 :sign "v2" :sign-side :top :at [0.4 20.9] :size [1.6 0.5 1.2] :color :orange :scale 0}
+          {:id :gh :sign ":g :h" :sign-side :top :at [6.2 30.5] :size [2 0.5 1.2] :color :green :scale 0}
+          {:id :v3-right :at [6.2 25.7] :size [1.2 0.5 1.2] :color :green :scale 0}
+          {:id :v3 :sign "v3" :sign-side :top :at [4.8 20.9] :size [1.6 0.5 1.2] :color :green :scale 0}]
  :edges [{:from :plan-sales :to :plan-orders :route :straight :color :slate}
          {:from :plan-sales :to :plan-products :route :straight :color :slate}
          {:from :plan-recent :to :plan-sales :route :straight :color :green}
@@ -531,7 +513,7 @@ Spark is built for the same workflow. `spark-shell` and `pyspark` start a sessio
 
 DataFrames are immutable. Every transformation returns a new DataFrame, whose plan is a new root on top of its parent's plan. The parent doesn't change, so any number of DataFrames can be built on it.
 
-```python :panel dataframes :at [36.6 2.6 -3.5] :width 13.5
+```python :panel dataframes :at [-0.4 2.6 17] :width 13.5
 sales   = orders.join(products, "product")
 recent  = sales.where(F.year("date") == 2026)
 revenue = recent.agg(F.sum("price"))
@@ -540,7 +522,7 @@ units   = recent.groupBy("product").count()
 
 Clojure's collections are persistent, which works the same way. Adding to a vector returns a new vector and leaves the old one unchanged, so values can be shared freely between threads and functions. This doesn't copy the whole collection. A vector is a tree, and a change creates a new root and the few nodes that differ, which point to the old nodes for everything else.^[The trees here have two branches at each node. Clojure's have up to 32, so they stay shallow.]
 
-```clojure :panel vectors :at [36.6 2.6 -3.5] :width 13.5 :scale 0
+```clojure :panel vectors :at [-0.4 2.6 17] :width 13.5 :scale 0
 (def v1 [:a :b :c :d])
 (def v2 (into v1 [:e :f]))
 (def v3 (into v2 [:g :h]))
@@ -554,8 +536,8 @@ Immutability is also what makes Spark's fault tolerance work. A lost partition i
 ```
 
 ```clojure :scene
-{:meshes [{:id :clj-lazy :label "Lazy sequences" :at [59 -2.6] :size [2.4 0.9 2] :color :blue}
-          {:id :spark-lazy :label "Lazy DataFrames" :at [59 2.6] :size [2.4 0.9 2] :color :orange}]
+{:meshes [{:id :clj-lazy :label "Lazy sequences" :at [48.5 18.4] :size [2.4 0.9 2] :color :blue}
+          {:id :spark-lazy :label "Lazy DataFrames" :at [48.5 23.6] :size [2.4 0.9 2] :color :orange}]
  :edges [{:from :clj-lazy :to :spark-lazy :color :violet}]}
 ```
 
@@ -570,8 +552,8 @@ Deferring work makes it possible to skip some of it. `(take 5 (filter premium? p
 ```
 
 ```clojure :scene
-{:meshes [{:id :clj-code-data :label "Code as data" :at [79 -22.6] :size [2.4 0.9 2] :color :blue}
-          {:id :catalyst :label "Catalyst plans" :at [79 -17.4] :size [2.4 0.9 2] :color :orange}]
+{:meshes [{:id :clj-code-data :label "Code as data" :at [101 20.9] :size [2.4 0.9 2] :color :blue}
+          {:id :catalyst :label "Catalyst plans" :at [101 26.1] :size [2.4 0.9 2] :color :orange}]
  :edges [{:from :clj-code-data :to :catalyst :color :violet}]}
 ```
 
@@ -598,11 +580,11 @@ Ultimately this comes down to some technical implementation friction. Over the y
 ```
 
 ```clojure :scene
-{:meshes [{:id :repl :label "Clojure REPL" :at [-1 32] :size [2.2 1 2.2] :color :blue
+{:meshes [{:id :repl :label "Clojure REPL" :at [-1 62.5] :size [2.2 1 2.2] :color :blue
            :details "Functions defined here are compiled to classes held in memory by the REPL's class loader."}
-          {:id :scala :label "Scala API" :at [3 32] :size [0.8 1.8 2.6] :color :sand
+          {:id :scala :label "Scala API" :at [3 62.5] :size [0.8 1.8 2.6] :color :sand
            :details "Spark's API as the Scala compiler emits it: `MODULE$`, `Seq`, `Tuple2`, implicits and per-Scala-version artifacts."}
-          {:id :driver :label "Spark driver" :at [7.5 32] :size [2.4 1.6 2.4] :color :orange
+          {:id :driver :label "Spark driver" :at [7.5 62.5] :size [2.4 1.6 2.4] :color :orange
            :details "Plans the job and serializes the functions its tasks call."}]
  :edges [{:from :repl :to :scala :color :blue}
          {:from :scala :to :driver :color :sand}]}
@@ -632,7 +614,7 @@ df.groupBy("category").agg(count("*").as("products"))
 ```
 
 ```clojure :scene
-{:meshes [{:id :jar :label "AOT uberjar" :at [3 36.5] :size [2 0.8 2] :color :green
+{:meshes [{:id :jar :label "AOT uberjar" :at [3 67] :size [2 0.8 2] :color :green
            :details "Classes compiled ahead of time, which is how Spark expects to receive an application's code."}]
  :edges [{:from :jar :to :driver :color :green}]}
 ```
@@ -648,11 +630,11 @@ To give Spark the classes it expects, Clojure projects compile ahead of time (AO
 ```
 
 ```clojure :scene
-{:meshes [{:id :ex1 :label "Executor" :at [12.5 29] :size [1.4 0.8 1.4] :color :violet
+{:meshes [{:id :ex1 :label "Executor" :at [12.5 59.5] :size [1.4 0.8 1.4] :color :violet
            :details "Loads classes from the application's jars. It can't see classes defined at the REPL."}
-          {:id :ex2 :label "Executor" :at [12.5 32] :size [1.4 0.8 1.4] :color :violet
+          {:id :ex2 :label "Executor" :at [12.5 62.5] :size [1.4 0.8 1.4] :color :violet
            :details "Loads classes from the application's jars. It can't see classes defined at the REPL."}
-          {:id :ex3 :label "Executor" :at [12.5 35] :size [1.4 0.8 1.4] :color :violet
+          {:id :ex3 :label "Executor" :at [12.5 65.5] :size [1.4 0.8 1.4] :color :violet
            :details "Loads classes from the application's jars. It can't see classes defined at the REPL."}]
  :edges [{:from :driver :to :ex1 :color :red}
          {:from :driver :to :ex2 :color :red}
@@ -663,7 +645,7 @@ To give Spark the classes it expects, Clojure projects compile ahead of time (AO
 
 When a transformation takes a function, such as `map` on an RDD or a user-defined function (UDF) on a DataFrame, Spark serializes the function object on the driver and deserializes it on every executor. Deserializing an object needs its class. Clojure compiles each `fn` to a JVM class, but a function defined at the REPL is a class held by the REPL's dynamic class loader in the driver's memory. Executors can't find it, and the job fails.
 
-```text :panel missing-class :at [11 3.4 25.5] :width 8
+```text :panel missing-class :at [11 3.4 56] :width 8
 Job aborted due to stage failure: Task 0 in stage 3.0 failed 4 times
 ...
 Caused by: java.lang.ClassNotFoundException: user$eval2041$reify__2042
@@ -701,7 +683,7 @@ Spark has solved the first half of this for Scala. `spark-shell` writes the clas
 ```
 
 ```clojure :scene
-{:meshes [{:id :connect :label "Spark Connect" :at [3 27.5] :size [2 0.8 2] :color :slate
+{:meshes [{:id :connect :label "Spark Connect" :at [3 58] :size [2 0.8 2] :color :slate
            :details "Plans go over gRPC as Protocol Buffers and results come back as Arrow batches. The client needs no Spark runtime."}]
  :edges [{:from :repl :to :connect :color :blue :lane -0.45}
          {:from :connect :to :driver :color :slate :lane -0.45}]}
