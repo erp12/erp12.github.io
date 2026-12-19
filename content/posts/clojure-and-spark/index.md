@@ -220,11 +220,9 @@ purchases
           {:purchases-product {:at [17.9 -1.5]}}
           {:product-filled {:scale 1} :price-missing {:scale 1}}
           {}
-          {:purchases-product {:at [17.9 1.5]} :product-filled {:scale 0}}
-          {:purchases-product {:at [18.64 4.4]}}
           ;; purchases with prices have both
           {:purchases {:at [25.6 4.4]} :priced {:at [19 4.4]} :products {:at [29 4.4] :scale 0}
-           :price-missing {:scale 0} :purchases-product {:at [25.24 4.4] :scale 0}}
+           :product-filled {:scale 0} :price-missing {:scale 0} :purchases-product {:scale 0}}
           {:priced-product {:scale 1} :priced-price {:scale 1} :products {:at [12.4 4.4]} :purchases-product {:at [18.64 4.4]}}
           {:priced-product {:at [17.9 1.5]} :priced-price {:at [20.1 1.5]} :products {:scale 1}}
           {:priced-product {:at [17.9 -1.5]} :priced-price {:at [20.1 -1.5]}}
