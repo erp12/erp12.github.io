@@ -1,0 +1,48 @@
+;; SAMPLE DATA: written by hand for the scaffold, not captured from a real Clark run.
+;; Replace it by running bb examples once Clark is checked out next to this repo.
+;; Captured by `bb examples component-tour`. Committed so the site
+;; builds without a JVM or Spark. Keys are snippet hashes (blog.code/snippet-hash).
+{:clark {:git/tag "v0.1.0", :git/sha "0000000"},
+ :captured-at "2026-12-05T00:00:00Z",
+ :sample true,
+ :results
+ {"361d3bf4667e032c"
+  {:forms
+   [{:value {:kind :var, :text "#'blog.examples.doc.sample/big-cities"},
+     :code "(def big-cities\n  (clark/where cities (clark/> :population 5000000)))",
+     :ms 0}
+    {:value {:kind :value, :text "3"}, :code "(clark/count big-cities)", :ms 0}
+    {:out
+     "== Physical Plan ==\n*(1) Filter (isnotnull(population#2L) AND (population#2L > 5000000))\n+- *(1) ColumnarToRow\n   +- FileScan parquet [city#0,country#1,population#2L] Batched: true, DataFilters: [isnotnull(population#2L), (population#2L > 5000000)], Format: Parquet, PushedFilters: [IsNotNull(population), GreaterThan(population,5000000)], ReadSchema: struct<city:string,country:string,population:bigint>\n",
+     :value {:kind :nil},
+     :code "(clark/explain big-cities)",
+     :ms 0}
+    {:value
+     {:kind :dataframe,
+      :columns ["city" "country" "population"],
+      :rows [["Tokyo" "Japan" 37194000] ["Delhi" "India" 32941000] ["Shanghai" "China" 29210000]],
+      :raw
+      "\n|    :city | :country | :population |\n|----------+----------+-------------|\n|    Tokyo |    Japan |    37194000 |\n|    Delhi |    India |    32941000 |\n| Shanghai |    China |    29210000 |\n"},
+     :code "(clark/collect (clark/limit big-cities 3))",
+     :ms 0}]},
+  "c72234db8d8afd91"
+  {:forms
+   [{:out
+     "root\n |-- city: string (nullable = true)\n |-- country: string (nullable = true)\n |-- population: long (nullable = false)\n |-- location: struct (nullable = true)\n |    |-- lat: double (nullable = true)\n |    |-- lon: double (nullable = true)\n |-- aliases: array (nullable = true)\n |    |-- element: string (containsNull = false)\n",
+     :value {:kind :nil},
+     :code "(clark/print-schema cities)",
+     :ms 0}]},
+  "fca0dcb1d92b6e7c"
+  {:forms
+   [{:value {:kind :nil}, :code "(require '[clark.core :as clark])", :ms 0}
+    {:value {:kind :var, :text "#'blog.examples.doc.sample/spark"},
+     :code "(def spark  (clark/session {:remote \"sc://localhost:15002\"}))",
+     :ms 0}
+    {:value {:kind :var, :text "#'blog.examples.doc.sample/cities"},
+     :code "(def cities (clark/read-parquet spark \"data/cities.parquet\"))",
+     :ms 0}
+    {:out
+     "+---------+-----------+----------+\n|     city|    country|population|\n+---------+-----------+----------+\n|    Tokyo|      Japan|  37194000|\n|    Delhi|      India|  32941000|\n| Shanghai|      China|  29210000|\n|São Paulo|     Brazil|  22620000|\n|   Lisbon|   Portugal|    545923|\n+---------+-----------+----------+\nonly showing top 5 rows\n",
+     :value {:kind :nil},
+     :code "(clark/show cities 5)",
+     :ms 0}]}}}

@@ -1,0 +1,11 @@
+;; JVM side of the project. Only `bb examples` uses this: it starts
+;; `clojure -X:examples` with the Clark version a post pins added via -Sdeps.
+;; The site build itself runs entirely in Babashka.
+{:paths []
+ :aliases
+ {:examples
+  {:extra-paths ["examples/src"]
+   :extra-deps  {org.clojure/clojure {:mvn/version "1.12.8"}}
+   ;; Apache Arrow (used by Spark Connect clients for results) needs this on JDK 17+.
+   :jvm-opts    ["--add-opens=java.base/java.nio=ALL-UNNAMED"]
+   :exec-fn     blog.examples.runner/run}}}

@@ -1,0 +1,28 @@
+{:paths ["src"]
+ :min-bb-version "1.12.209"
+ :tasks
+ {:requires ([blog.cli :as cli])
+
+  build
+  {:doc  "Build the site into public/. --drafts includes drafts."
+   :task (cli/build *command-line-args*)}
+
+  serve
+  {:doc  "Dev server on http://localhost:8080 (includes drafts, rebuilds and reloads on change). --port N"
+   :task (cli/serve *command-line-args*)}
+
+  examples
+  {:doc  "Capture outputs of `clojure :run` blocks: bb examples <slug>... | --check [--latest] [<slug>...]"
+   :task (cli/examples *command-line-args*)}
+
+  new-post
+  {:doc  "Create content/posts/<slug>/ with index.md and scene.edn: bb new-post <slug>"
+   :task (cli/new-post *command-line-args*)}
+
+  tailwind-install
+  {:doc  "Download the pinned Tailwind standalone CLI into .bin/"
+   :task (cli/tailwind-install)}
+
+  clean
+  {:doc  "Delete public/"
+   :task (cli/clean)}}}

@@ -1,0 +1,35 @@
+;; Site-wide configuration. Everything the build needs to know about *this*
+;; site lives here; the code in src/ stays generic.
+{:title       "Site Name (placeholder)"   ; TODO: pick a name
+ :tagline     "Posts and talks on Clark, Clojure and Spark."
+ :description "Writing and talk materials about Clark, a Clojure client for Spark Connect."
+ :author      {:name "Eddie Pantridge"
+               :url  "https://github.com/erp12"}
+ :base-url    "https://erp12.github.io"   ; no trailing slash
+ :lang        "en"
+ ;; Set to a domain like "blog.example.com" to emit a CNAME file for GitHub Pages.
+ :domain      nil
+
+ ;; Front-end assets loaded from CDNs. Pin exact versions.
+ ;; Three.js package root, for the 3D scene behind each post (mapped to `three` and `three/addons/`).
+ :three-url    "https://cdn.jsdelivr.net/npm/three@0.187.0/"
+ :fonts-url    "https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT@0,9..144,300..900,0..100;1,9..144,300..900,0..100&family=Newsreader:ital,opsz,wght@0,6..72,300..700;1,6..72,300..700&family=JetBrains+Mono:ital,wght@0,400..700;1,400..700&display=swap"
+
+ ;; Tailwind standalone CLI version (downloaded to .bin/ by `bb tailwind-install`).
+ :tailwind-version "4.3.5"
+
+ ;; Settings for `bb examples` (the only part of the toolchain that needs a JVM).
+ :examples
+ {;; Maven-style lib name Clark is added under. With a :local/root coordinate
+  ;; the name doesn't matter; with :git/sha it's also how tools.deps infers the
+  ;; repo URL (io.github.<user>/<repo>) unless the coordinate has a :git/url.
+  :clark-lib     io.github.erp12/clark
+  ;; Git URL for any Clark coordinate with a :git/sha and no :git/url of its
+  ;; own. Clark is private, so this uses SSH rather than the inferred HTTPS URL.
+  :clark-url     "git@github.com:erp12/clark.git"
+  ;; Used when a post's front matter has no :clark-version.
+  :default-clark {:git/sha "1d94e1ea9a5b7f35c493587f816a30c97c47a025"}
+  ;; Used by `bb examples --check --latest`. Bump the sha to follow Clark's main.
+  :latest-clark  {:git/sha "1d94e1ea9a5b7f35c493587f816a30c97c47a025"}
+  ;; Per-form evaluation timeout.
+  :timeout-ms    120000}}
