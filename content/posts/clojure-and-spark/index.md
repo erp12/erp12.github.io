@@ -220,11 +220,9 @@ purchases
           {:purchases-product {:at [17.9 -1.5]}}
           {:product-filled {:scale 1} :price-missing {:scale 1}}
           {}
-          {:purchases-product {:at [17.9 1.5]} :product-filled {:scale 0}}
-          {:purchases-product {:at [18.64 4.4]}}
           ;; purchases with prices have both
           {:purchases {:at [25.6 4.4]} :priced {:at [19 4.4]} :products {:at [29 4.4] :scale 0}
-           :price-missing {:scale 0} :purchases-product {:at [25.24 4.4] :scale 0}}
+           :product-filled {:scale 0} :price-missing {:scale 0} :purchases-product {:scale 0}}
           {:priced-product {:scale 1} :priced-price {:scale 1} :products {:at [12.4 4.4]} :purchases-product {:at [18.64 4.4]}}
           {:priced-product {:at [17.9 1.5]} :priced-price {:at [20.1 1.5]} :products {:scale 1}}
           {:priced-product {:at [17.9 -1.5]} :priced-price {:at [20.1 -1.5]}}
@@ -312,30 +310,25 @@ Did you mean one of the following? [`price`, `product`, `category`].
           {:id :orders-name :label "orders" :at [40.78 -30.64] :size [0.01 0.01 0.01] :color :blue}
           {:id :revenue-name :label "quarterly revenue" :at [39 -13.85] :size [0.01 0.01 0.01] :color :blue}]
  :frames [{}
-          {}
           ;; take it apart
           {:products-in {:scale 0} :orders-in {:scale 0} :revenue-out {:scale 0}
-           :products-name {:scale 0} :orders-name {:scale 0} :revenue-name {:scale 0}}
-          {:join {:at [38.4 -25] :turn 12} :filter {:at [39.7 -19.6] :turn -13}
-           :project {:at [38.2 -15.2] :turn 10} :aggregate {:at [39.5 -10.8] :turn -11}
-           :revenue-out {:at [39 -20]}}
-          {}
+           :products-name {:scale 0} :orders-name {:scale 0} :revenue-name {:scale 0}
+           :join {:at [38.4 -25] :turn 12} :filter {:at [39.7 -19.6] :turn -13}
+           :project {:at [38.2 -15.2] :turn 10} :aggregate {:at [39.5 -10.8] :turn -11}}
           ;; line the stages up, then push them together
           {:join {:at [39 -24.35] :turn 0} :filter {:at [39 -21.45] :turn 0}
-           :project {:at [39 -18.55] :turn 0} :aggregate {:at [39 -15.65] :turn 0}}
+           :project {:at [39 -18.55] :turn 0} :aggregate {:at [39 -15.65] :turn 0}
+           :revenue-out {:at [39 -20]}}
           {:join {:at [39 -22.7]} :filter {:at [39 -20.9]}
            :project {:at [39 -19.1]} :aggregate {:at [39 -17.3]}}
           ;; put the inputs in
           {:products-in {:scale 1} :orders-in {:scale 1} :products-name {:scale 1} :orders-name {:scale 1}}
-          {}
-          {:products-in {:at [37.16 -25.4] :scale 0.82} :orders-in {:at [40.33 -26.17] :scale 0.82}
+          {:products-in {:at [37.16 -20] :scale 0.82} :orders-in {:at [40.33 -20] :scale 0.82}
            :products-name {:scale 0} :orders-name {:scale 0}}
-          {:products-in {:at [37.16 -20]} :orders-in {:at [40.33 -20]}}
           {:products-in {:scale 0} :orders-in {:scale 0} :revenue-out {:scale 1}}
-          {:products-in {:at [36.59 -26.95]} :orders-in {:at [40.78 -27.87]}}
           ;; take the output out
-          {:revenue-out {:at [39 -12]}}
-          {:revenue-name {:scale 1}}
+          {:revenue-out {:at [39 -12]} :revenue-name {:scale 1}
+           :products-in {:at [36.59 -26.95]} :orders-in {:at [40.78 -27.87]}}
           {}]
           ;; the loop returns to the start: the inputs are shown again next to their output
  :transition 0.6
