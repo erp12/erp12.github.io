@@ -384,20 +384,71 @@ revenue.explain()  # *(2) marks operators compiled together
 ```
 
 ```clojure :shot
-{:focus [:clj-repl :spark-shell] :text :left}
+{:focus [:repl-area :production-area] :text :bottom}
 ```
 
 ```clojure :scene
-{:meshes [{:id :clj-repl :label "REPL" :at [59 -22.6] :size [2.4 0.9 2] :color :blue}
-          {:id :spark-shell :label "spark-shell" :at [59 -17.4] :size [2.4 0.9 2] :color :orange}]
- :edges [{:from :clj-repl :to :spark-shell :color :violet}]}
+{:meshes [{:id :repl-area :label "REPL" :shape :region :at [33.5 -32.5] :size [11 23] :color :blue}
+          {:id :production-area :label "Production" :shape :region :at [47.5 -32.5] :size [11 23] :color :slate}
+          ;; what the newest stage returns, looked at in the REPL as the pipeline is built
+          {:id :peek :shape :table :at [40.4 -18.64] :color :blue :scale 0
+           :columns ["quarter" "product" "date" "price"]
+           :rows [[4 "Beeper" "2025-12-30" 44.99]
+                  [1 "Beeper" "2026-02-14" 44.99]
+                  [2 "Zapper" "2026-05-03" 59.99]
+                  [2 "Winder" "2026-05-21" 9.99]
+                  [3 "Zapper" "2026-08-09" 59.99]]
+           :hide ["quarter"]}
+          ;; a first try at the filter, with the wrong year
+          {:id :filter-typo :sign "filter" :sign-side :top :studs 6 :at [39 -20.9] :size [6.4 1 1.8] :color :green :scale 0
+           :details "A first try with the wrong year, which keeps nothing.\n\nIn Clojure, `(filter #(= 2027 (year (:date %))))`.\n\nIn Spark, `.where(F.year(\"date\") == 2027)`."}
+          ;; all of the data, which the pipeline runs over in production
+          {:id :all-products :shape :grid :at [51.3 -27.2] :size [3 0.2 4.2] :scale 0
+           :cells [[:blue :blue] [:blue :blue] [:blue :blue] [:blue :blue]
+                   [:blue :blue] [:blue :blue] [:blue :blue] [:blue :blue]
+                   [:blue :blue] [:blue :blue] [:blue :blue] [:blue :blue]]}
+          {:id :all-orders :shape :grid :at [54.7 -28.4] :size [3 0.2 6.6] :scale 0
+           :cells [[:blue :blue] [:blue :blue] [:blue :blue] [:blue :blue]
+                   [:blue :blue] [:blue :blue] [:blue :blue] [:blue :blue]
+                   [:blue :blue] [:blue :blue] [:blue :blue] [:blue :blue]
+                   [:blue :blue] [:blue :blue] [:blue :blue] [:blue :blue]
+                   [:blue :blue] [:blue :blue] [:blue :blue] [:blue :blue]]}
+          {:id :all-revenue :shape :grid :at [53 -20] :size [3 0.2 1.6] :scale 0
+           :cells [[:blue :blue] [:blue :blue] [:blue :blue] [:blue :blue]]}]
+ :frames [;; the REPL starts with only the samples
+          {:join {:scale 0} :filter {:scale 0} :project {:scale 0} :aggregate {:scale 0}
+           :revenue-out {:scale 0} :revenue-name {:scale 0}}
+          ;; build the pipeline a stage at a time, looking at what the newest returns
+          {:join {:scale 1} :peek {:scale 1}}
+          {:filter-typo {:scale 1} :peek {:at [40.4 -16.84] :hide ["quarter" 0 1 2 3 4]}}
+          {}
+          ;; the first filter keeps nothing, so swap in a fixed one
+          {:filter-typo {:at [31.5 -21.5] :turn 25 :scale 0} :filter {:scale 1} :peek {:hide ["quarter" 0]}}
+          {:project {:scale 1} :peek {:at [40.4 -15.04] :hide [0 "product" "date"]}}
+          {:aggregate {:scale 1} :peek {:scale 0} :revenue-out {:scale 1} :revenue-name {:scale 1}}
+          {}
+          ;; deploy the finished pipeline as it is
+          {:products-in {:scale 0} :orders-in {:scale 0} :revenue-out {:scale 0}
+           :products-name {:scale 0} :orders-name {:scale 0} :revenue-name {:scale 0}
+           :join {:at [53 -22.7]} :filter {:at [53 -20.9]} :project {:at [53 -19.1]} :aggregate {:at [53 -17.3]}}
+          ;; and run it over all of the data
+          {:all-products {:scale 1} :all-orders {:scale 1}}
+          {:all-products {:at [51.6 -20] :scale 0.82} :all-orders {:at [54.4 -20] :scale 0.82}}
+          {:all-products {:scale 0} :all-orders {:scale 0} :all-revenue {:scale 1}}
+          {:all-revenue {:at [53 -12]}}
+          {}
+          ;; clear production before the loop returns to the REPL
+          {:join {:scale 0} :filter {:scale 0} :project {:scale 0} :aggregate {:scale 0} :all-revenue {:scale 0}}]
+ :start :frames
+ :transition 0.6
+ :pause 0.35}
 ```
 
 ## Interactive and production work
 
 Clojure developers write programs by evaluating forms in a running REPL connected to their editor, then ship the same code as a jar. The REPL is the main way to write Clojure, not a toy beside it.
 
-Spark is built for the same workflow. `spark-shell` and `pyspark` start a session with the cluster attached, and much Spark work starts in a notebook. The same DataFrame code then runs unchanged as a scheduled job through `spark-submit`. A Clojure REPL attached to a Spark session combines the two: the session holds cached DataFrames and the cluster's executors while you redefine functions around it.
+Spark is built for the same workflow. `spark-shell` and `pyspark` start a session with the cluster attached, and much Spark work starts in a notebook, often on a sample of the data. The same DataFrame code then runs unchanged over all of it as a scheduled job through `spark-submit`. A Clojure REPL attached to a Spark session combines the two: the session holds cached DataFrames and the cluster's executors while you redefine functions around it.
 
 ```clojure :shot
 {:focus [:dataframes :ab :gh] :text :right}
